@@ -9,6 +9,8 @@ type Message = {
   time: string;
 };
 
+const backendUrl = process.env.NEXT_PUBLIC_BACKEND_URL ?? "http://localhost:8000";
+
 const initialMessages: Message[] = [
   {
     id: 1,
@@ -30,7 +32,7 @@ export default function Home() {
   const [draft, setDraft] = useState("");
   const [isGenerating, setIsGenerating] = useState(false);
 
-  function submitMessage(event: FormEvent<HTMLFormElement>) {
+  async function submitMessage(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const content = draft.trim();
 
@@ -44,27 +46,70 @@ export default function Home() {
       minute: "2-digit",
       hour12: false
     });
+    const userId = Date.now();
+    const assistantId = userId + 1;
 
     setMessages((current) => [
       ...current,
-      { id: Date.now(), role: "user", content, time }
+      { id: userId, role: "user", content, time },
+      { id: assistantId, role: "assistant", content: "", time }
     ]);
     setDraft("");
     setIsGenerating(true);
 
-    window.setTimeout(() => {
-      setMessages((current) => [
-        ...current,
-        {
-          id: Date.now() + 1,
-          role: "assistant",
-          content:
-            "This is a demo response from the frontend. The FastAPI adapter will connect this composer to Ollama in Project 1 and the OpenAI-compatible vLLM endpoint in Project 2.",
-          time
+    try {
+      const response = await fetch(`${backendUrl}/api/chat`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          messages: [...messages, { role: "user", content }]
+            .filter((message) => message.content)
+            .map(({ role, content: messageContent }) => ({ role, content: messageContent }))
+        })
+      });
+
+      if (!response.ok || !response.body) {
+        let detail = `Chat request failed (${response.status})`;
+        try {
+          const errorBody = (await response.json()) as { detail?: string };
+          if (errorBody.detail) detail = errorBody.detail;
+        } catch {
+          // Keep the HTTP status when the backend did not return JSON.
         }
-      ]);
+        throw new Error(detail);
+      }
+
+      const reader = response.body.getReader();
+      const decoder = new TextDecoder();
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        const chunk = decoder.decode(value, { stream: true });
+        setMessages((current) =>
+          current.map((message) =>
+            message.id === assistantId
+              ? { ...message, content: message.content + chunk }
+              : message
+          )
+        );
+      }
+    } catch (error) {
+      setMessages((current) =>
+        current.map((message) =>
+          message.id === assistantId
+            ? {
+                ...message,
+                content:
+                  error instanceof Error
+                    ? `Unable to reach the chat backend: ${error.message}`
+                    : "Unable to reach the chat backend."
+              }
+            : message
+        )
+      );
+    } finally {
       setIsGenerating(false);
-    }, 850);
+    }
   }
 
   function startNewChat() {
@@ -120,7 +165,7 @@ export default function Home() {
             <h2>Local inference session</h2>
           </div>
           <div className="topbar-actions">
-            <span className="demo-badge"><i /> Demo mode</span>
+            <span className="demo-badge"><i /> FastAPI + Ollama</span>
             <button className="icon-button" aria-label="More options">•••</button>
           </div>
         </header>
@@ -150,7 +195,7 @@ export default function Home() {
                       <div className="message-tools">
                         <button aria-label="Copy response">▣</button>
                         <button aria-label="Regenerate response">↻</button>
-                        <span>Generated in demo mode</span>
+                        <span>Generated locally</span>
                       </div>
                     )}
                   </div>
@@ -229,7 +274,7 @@ export default function Home() {
 
             <div className="connection-card">
               <div className="connection-heading"><span className="status-dot" /> Backend connection</div>
-              <p>Ready for FastAPI</p>
+              <p>FastAPI streaming enabled</p>
               <small>Switch to Kubernetes runtime when deployed.</small>
             </div>
           </aside>

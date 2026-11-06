@@ -1,13 +1,27 @@
 # FastAPI backend
 
-This directory is reserved for the shared chat backend.
+## Run locally
 
-Planned responsibilities:
+From `backend`, create a virtual environment and install dependencies:
 
-- Expose a stable chat and health API to the frontend.
-- Stream assistant tokens to the browser.
-- Select the Project 1 Ollama adapter or Project 2 OpenAI-compatible adapter
-  through configuration.
-- Keep provider-specific details out of the frontend.
+```powershell
+py -m venv .venv
+.\.venv\Scripts\Activate.ps1
+pip install -r requirements.txt
+Copy-Item .env.example .env
+uvicorn app.main:app --reload
+```
 
-The backend is intentionally not implemented in the initial frontend phase.
+The API expects Ollama to be running at `OLLAMA_BASE_URL` with the configured
+model available. It exposes:
+
+- `GET /health` for process health
+- `GET /ready` (also `/readiness`) for Ollama readiness
+- `POST /api/chat` for plain-text streaming responses
+
+`POST /api/chat` accepts `{ "messages": [{ "role": "user", "content": "..." }] }`.
+Set `OLLAMA_MODEL` to the exact name shown by `ollama list`. For example:
+
+```text
+OLLAMA_MODEL=LiquidAI/lfm2.5-2.6b:latest
+```
