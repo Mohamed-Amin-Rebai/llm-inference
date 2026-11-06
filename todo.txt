@@ -1,0 +1,185 @@
+project 1 :
+simple chatbot powered by model running locally (LiquidAI/LFM2.5-2.6B) using Nextjs , FastAPI and langchain-ollama
+
+project 2 :
+Kubernetes-Native LLM Chatbot
+model : LiquidAI/LFM2.5-2.6B (download it from huggingface the original format safetensors)
+
+                ┌─────────────────┐
+                │   Chat UI       │
+                │   Next.js       │
+                └────────┬────────┘
+                         │
+                         ▼
+                ┌─────────────────┐
+                │ Chat Backend     │
+                │ FastAPI          │
+                └────────┬────────┘
+                         │
+                         ▼
+                ┌─────────────────┐
+                │     KServe      │
+                │ InferenceService│
+                └────────┬────────┘
+                         │
+                         ▼
+                    ┌─────────┐
+                    │  llm-d  │
+                    └────┬────┘
+                         │
+                    ┌────┴─────┐
+                    ▼          ▼
+                 ┌──────┐   ┌──────┐
+                 │vLLM  │   │vLLM  │
+                 │      │   │      │
+                 └──┬───┘   └──┬───┘
+                    │          │
+                    └────┬─────┘
+                         ▼
+                       LLM
+
+
+
+1. vLLM
+
+Serve an open-source model
+OpenAI-compatible API
+continuous batching
+streaming
+tensor parallelism if your hardware allows it
+inference parameters
+benchmark throughput/latency
+
+2. KServe
+
+InferenceService
+model deployment
+revisions
+scaling
+resource requests/limits
+health checks
+networking
+
+3. llm-d
+
+routing
+distributed inference
+KV-cache-aware routing
+load balancing
+disaggregated serving concepts
+
+4. Kubernetes
+
+Pods
+Deployments
+Services
+Ingress/Gateway
+ConfigMaps/Secrets
+resource management
+autoscaling
+GPU scheduling
+
+5. Benchmark everything , nvidia aiperf
+Run something like:
+
+                     Requests
+                        │
+              ┌─────────┴─────────┐
+              │                   │
+          10 concurrent       50 concurrent
+              │                   │
+              ▼                   ▼
+           vLLM             vLLM + llm-d
+
+Measure:
+
+TTFT — Time to First Token
+tokens/sec
+total latency
+throughput
+concurrent requests
+GPU utilization
+CPU/memory
+number of replicas
+
+
+------------------
+notes:
+Serving LLMs at scale is expensive. These 6 popular techniques reduce latency and cost, and make your system more efficient. 
+
+1) Streaming: The model sends each token as soon as it becomes ready. This changes the user’s perceived latency to time-to-first-token.
+2) Quantization: Convert the model's weights to lower precision like FP8. This conversion leads to less memory usage, which translates to faster and cheaper serving.
+3) Continuous batching: With this technique, new requests are added to the batch once a slot becomes available. Therefore, the GPU is less idle.
+4) Prefix caching: This technique caches internal calculations for given input prompts. At runtime, if the prompt has a cached prefix, those calculations are skipped.
+5) Paged KV cache: This technique stores the cache in fixed-size blocks instead of one contiguous chunk. At runtime, blocks are allocated as the sequence grows, so memory is not reserved up front.
+6) Speculative decoding: Here, a small model (speculator) proposes multiple tokens. After that, the main model verifies them in one forward pass.
+
+
+------------------
+next steps:
+
+Project foundation:
+- [ ] Create a git repository and commit the current project structure.
+- [ ] Pin the frontend, Python, Docker, Kubernetes, KServe, vLLM, and model versions.
+- [ ] Document the GPU machine requirements, CUDA version, driver version, and available VRAM.
+- [ ] Define one shared API contract for chat, streaming responses, health checks, and errors.
+
+Project 1 - local chatbot:
+- [ ] Implement the FastAPI application structure under backend/app.
+- [ ] Add configuration through environment variables.
+- [ ] Add a health endpoint and a readiness endpoint.
+- [ ] Implement the Ollama adapter with langchain-ollama.
+- [ ] Add a streaming chat endpoint for the Next.js frontend.
+- [ ] Connect the frontend demo composer to the FastAPI streaming endpoint.
+- [ ] Add request validation, model errors, timeout handling, and user-friendly error states.
+- [ ] Verify prompt formatting and conversation history with the downloaded Ollama GGUF model.
+- [ ] Measure a local baseline for TTFT, tokens/sec, total latency, and memory usage.
+
+Project 2 - standalone vLLM:
+- [ ] Confirm that the exact LiquidAI/LFM2.5-2.6B safetensors model is supported by the selected vLLM version.
+- [ ] Download the model from Hugging Face on the GPU machine.
+- [ ] Verify the model chat template and tokenizer behavior.
+- [ ] Start one vLLM instance with the OpenAI-compatible API.
+- [ ] Test health, chat completions, streaming, generation parameters, and error responses.
+- [ ] Record model loading time, GPU memory usage, TTFT, tokens/sec, and total latency.
+- [ ] Create a reproducible container or startup command for the standalone vLLM server.
+
+Project 2 - Kubernetes:
+- [ ] Prepare a GPU-enabled Kubernetes environment on the GPU machine.
+- [ ] Verify NVIDIA device-plugin installation and GPU scheduling.
+- [ ] Deploy one vLLM pod with explicit resource requests and limits.
+- [ ] Add a Kubernetes Service and liveness/readiness probes.
+- [ ] Verify in-cluster and external access to the OpenAI-compatible API.
+- [ ] Add model storage or caching so pods do not redownload weights unnecessarily.
+- [ ] Add ConfigMaps and Secrets for non-code configuration.
+
+Project 2 - KServe and llm-d:
+- [ ] Deploy the vLLM server through a KServe InferenceService.
+- [ ] Configure revisions, autoscaling behavior, networking, and health checks.
+- [ ] Verify FastAPI can use the KServe endpoint without frontend changes.
+- [ ] Add a second vLLM replica and validate ordinary load balancing.
+- [ ] Introduce llm-d only after the two-replica baseline is stable.
+- [ ] Configure and verify llm-d routing.
+- [ ] Test KV-cache-aware routing with multi-turn and long-context requests.
+- [ ] Document any unsupported or unavailable disaggregated-serving features.
+
+Benchmarking:
+- [ ] Define fixed short-input, long-input, short-output, and long-output workloads.
+- [ ] Define warm-up rules, request limits, sampling parameters, and repetition counts.
+- [ ] Install and configure nvidia aiperf on the GPU machine.
+- [ ] Benchmark standalone vLLM at 10 and 50 concurrent requests.
+- [ ] Benchmark vLLM behind Kubernetes networking.
+- [ ] Benchmark KServe with one replica and multiple replicas.
+- [ ] Benchmark KServe plus llm-d with multiple replicas.
+- [ ] Capture TTFT, inter-token latency, tokens/sec, total latency, throughput, and error rate.
+- [ ] Capture GPU utilization, GPU memory, CPU usage, pod memory, queueing, and replica count.
+- [ ] Store raw results with model, hardware, software, and workload metadata.
+- [ ] Produce a comparison report explaining performance tradeoffs and llm-d impact.
+
+Collaboration and delivery:
+- [ ] Keep machine-specific values in environment files or deployment overlays.
+- [ ] Add setup and troubleshooting instructions for both development machines.
+- [ ] Add backend, frontend, deployment, and benchmark validation commands to the README.
+- [ ] Add automated tests for API schemas, streaming behavior, and adapter selection.
+- [ ] Add a final architecture diagram and deployment sequence.
+- [ ] Review security, resource limits, secrets handling, and public endpoint exposure before deployment.
