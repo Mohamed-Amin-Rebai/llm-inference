@@ -1,0 +1,67 @@
+from __future__ import annotations
+
+from datetime import datetime, timezone
+from typing import Any
+from uuid import uuid4
+
+from pymongo import MongoClient, ReturnDocument
+
+from app.core.config import get_settings
+
+
+def _now() -> datetime:
+    return datetime.now(timezone.utc)
+
+
+class ConversationStore:
+    def __init__(self) -> None:
+        settings = get_settings()
+        if not settings.database_url:
+            raise RuntimeError("DATABASE_URL is not configured")
+        self.client = MongoClient(settings.database_url)
+        self.database = self.client.get_default_database()
+        self.conversations = self.database["Conversation"]
+        self.messages = self.database["ChatMessage"]
+        self.conversations.create_index([("userId", 1), ("updatedAt", -1)])
+        self.messages.create_index([("userId", 1), ("conversationId", 1), ("createdAt", 1)])
+
+    def list(self, user_id: str) -> list[dict[str, Any]]:
+        return [self._conversation(document) for document in self.conversations.find({"userId": user_id}).sort("updatedAt", -1)]
+
+    def create(self, user_id: str, title: str) -> dict[str, Any]:
+        document = {"_id": str(uuid4()), "userId": user_id, "title": title[:120] or "New conversation", "createdAt": _now(), "updatedAt": _now()}
+        self.conversations.insert_one(document)
+        return self._conversation(document)
+
+    def update(self, user_id: str, conversation_id: str, title: str) -> dict[str, Any] | None:
+        result = self.conversations.find_one_and_update({"_id": conversation_id, "userId": user_id}, {"$set": {"title": title[:120], "updatedAt": _now()}}, return_document=ReturnDocument.AFTER)
+        return self._conversation(result) if result else None
+
+    def delete(self, user_id: str, conversation_id: str) -> bool:
+        result = self.conversations.delete_one({"_id": conversation_id, "userId": user_id})
+        if result.deleted_count:
+            self.messages.delete_many({"conversationId": conversation_id, "userId": user_id})
+            return True
+        return False
+
+    def messages_for(self, user_id: str, conversation_id: str) -> list[dict[str, Any]]:
+        self._owned(user_id, conversation_id)
+        return [self._message(document) for document in self.messages.find({"conversationId": conversation_id, "userId": user_id}).sort("createdAt", 1)]
+
+    def add_message(self, user_id: str, conversation_id: str, role: str, content: str) -> None:
+        self._owned(user_id, conversation_id)
+        now = _now()
+        self.messages.insert_one({"_id": str(uuid4()), "conversationId": conversation_id, "userId": user_id, "role": role, "content": content, "createdAt": now})
+        self.conversations.update_one({"_id": conversation_id, "userId": user_id}, {"$set": {"updatedAt": now}})
+
+    def _owned(self, user_id: str, conversation_id: str) -> None:
+        if not self.conversations.find_one({"_id": conversation_id, "userId": user_id}, {"_id": 1}):
+            raise KeyError(conversation_id)
+
+    @staticmethod
+    def _conversation(document: dict[str, Any]) -> dict[str, Any]:
+        return {"id": document["_id"], "title": document["title"], "created_at": document["createdAt"], "updated_at": document["updatedAt"]}
+
+    @staticmethod
+    def _message(document: dict[str, Any]) -> dict[str, Any]:
+        return {"id": document["_id"], "conversation_id": document["conversationId"], "role": document["role"], "content": document["content"], "created_at": document["createdAt"]}

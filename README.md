@@ -49,13 +49,14 @@ FastAPI chat backend
 
 ## Frontend
 
-The frontend currently runs in **demo mode** so it can be developed before
-the FastAPI service exists. It includes:
+The frontend uses Clerk for authentication and MongoDB-backed conversations.
+The public `/` route is a welcome page; authenticated users use `/home` for
+chat and `/profile` for the Clerk profile component. It includes:
 
 - Responsive chat interface
-- Conversation history sidebar
-- New-chat and clear-chat actions
-- Streaming-style demo response
+- Conversation history sidebar with create, switch, rename, and delete
+- Clerk sign-in, sign-up, profile, and JWT session handling
+- Streaming responses from the FastAPI service
 - Model/runtime status panel
 - Inference metrics panel
 - Backend connection status
@@ -71,9 +72,12 @@ npm run dev
 
 Open <http://localhost:3000>.
 
-When the backend is ready, replace the demo submit handler with a streaming
-request to the FastAPI endpoint. Keep the frontend contract independent of
-whether the backend uses Ollama or an OpenAI-compatible vLLM endpoint.
+Copy `frontend/.env.example` to `.env.local` and set the Clerk publishable and
+secret keys plus `NEXT_PUBLIC_BACKEND_URL`.
+
+The FastAPI service validates the Clerk JWT and owns `Conversation` and
+`ChatMessage` collections in the `smartchat` MongoDB database. Set
+`DATABASE_URL`, `CLERK_JWKS_URL`, and `CLERK_ISSUER` in `backend/.env`.
 
 ## Project 1: local development
 
@@ -82,6 +86,16 @@ whether the backend uses Ollama or an OpenAI-compatible vLLM endpoint.
 ```text
 Next.js -> FastAPI -> langchain-ollama -> Ollama -> LFM2.5-2.6B GGUF
 ```
+
+### Project 1 remaining work
+
+- Add production rate limiting, request size limits, and structured API logs.
+- Add automated frontend/backend tests for auth, conversation ownership, CRUD,
+  streaming errors, and reconnect behavior.
+- Add pagination and indexes for conversations/messages before large-scale use.
+- Replace browser prompt/confirm controls with accessible application dialogs.
+- Add deployment secrets, HTTPS, Clerk production configuration, and a managed
+  MongoDB connection policy.
 
 The first implementation should validate the chat contract, streaming UX,
 prompt formatting, and baseline latency on one machine. Keep this deployment
@@ -134,6 +148,29 @@ input/output workloads. Record:
 
 `nvidia aiperf` is the planned benchmark tool. Store raw results and the
 environment metadata under `benchmarks/results/` when benchmarking begins.
+
+### Measuring Project 1 performance
+
+Yes, benchmark Project 1 before optimizing it. First define a fixed prompt
+set (short, medium, and long inputs), fixed output limits and temperature, then
+warm Ollama up before recording results. Run the same prompts through the
+frontend/backend path and record at least 20 requests per workload.
+
+For streaming chat, measure:
+
+- **TTFT (time to first token):** request start until the first streamed chunk.
+- **ITL (inter-token latency):** time between successive streamed chunks/tokens.
+- **Generation throughput:** generated tokens divided by generation time.
+- **End-to-end latency:** request start until the final chunk.
+- **Error rate and concurrency:** failed requests and behavior at 1, 10, and
+  50 concurrent users.
+
+Use backend timestamps around the Ollama stream for reliable TTFT/ITL, and
+include network/request overhead separately. `curl` or a small Python async
+client can capture timestamps; `nvidia aiperf` is more appropriate once the
+OpenAI-compatible Project 2 endpoint exists. Report median and p95/p99 rather
+than only averages, together with model revision, hardware, context length,
+output limit, concurrency, and warm-up details.
 
 ## Collaboration and machine requirements
 

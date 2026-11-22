@@ -9,6 +9,9 @@ class Settings(BaseSettings):
     ollama_model: str = "LiquidAI/lfm2.5-2.6b:latest"
     ollama_temperature: float = 0.7
     cors_origins: list[str] = ["http://localhost:3000"]
+    database_url: str = ""
+    clerk_jwks_url: str = ""
+    clerk_issuer: str = ""
 
     model_config = SettingsConfigDict(env_file=".env", env_file_encoding="utf-8", extra="ignore")
 

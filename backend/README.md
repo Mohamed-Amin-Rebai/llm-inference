@@ -17,7 +17,13 @@ model available. It exposes:
 
 - `GET /health` for process health
 - `GET /ready` (also `/readiness`) for Ollama readiness
-- `POST /api/chat` for plain-text streaming responses
+- `POST /api/chat` for authenticated plain-text streaming responses
+- Authenticated conversation CRUD under `/api/conversations`
+
+Send a Clerk session JWT as `Authorization: Bearer <token>`. Conversations are
+owned by the Clerk user subject and stored in MongoDB collections named
+`Conversation` and `ChatMessage`; the backend creates the collections and
+documents automatically.
 
 `POST /api/chat` accepts `{ "messages": [{ "role": "user", "content": "..." }] }`.
 Set `OLLAMA_MODEL` to the exact name shown by `ollama list`. For example:
