@@ -1,0 +1,73 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: vllm
+  namespace: llm
+  labels: {app: vllm}
+spec:
+  replicas: 1
+  strategy:
+    type: RollingUpdate
+    rollingUpdate: {maxSurge: 0, maxUnavailable: 1}
+  selector:
+    matchLabels: {app: vllm}
+  template:
+    metadata:
+      labels: {app: vllm}
+    spec:
+      runtimeClassName: nvidia
+      enableServiceLinks: false
+      containers:
+      - name: vllm
+        image: vllm/vllm-openai:v0.34.0
+        imagePullPolicy: IfNotPresent
+        args:
+        - LiquidAI/LFM2.5-2.6B
+        - --max-model-len=4096
+        - --max-num-seqs=32
+        - --kv-cache-memory=1073741824
+        - --enable-prefix-caching
+        - --enable-prompt-tokens-details
+        - --enforce-eager
+        - --reasoning-parser=qwen3
+        - --port=8000
+        envFrom:
+        - configMapRef: {name: vllm-config}
+        ports:
+        - {name: http, containerPort: 8000}
+        resources:
+          requests: {cpu: "2", memory: 4Gi}
+          limits: {cpu: "4", memory: 8Gi, nvidia.com/gpu: 1}
+        volumeMounts:
+        - {name: hf-cache, mountPath: /models/hf}
+        - {name: shm, mountPath: /dev/shm}
+        startupProbe:
+          httpGet: {path: /health, port: http}
+          periodSeconds: 10
+          failureThreshold: 60
+        readinessProbe:
+          httpGet: {path: /health, port: http}
+          periodSeconds: 5
+          failureThreshold: 3
+        livenessProbe:
+          httpGet: {path: /health, port: http}
+          periodSeconds: 20
+          failureThreshold: 3
+      volumes:
+      - name: hf-cache
+        hostPath:
+          path: /home/rekikyoussef/.cache/huggingface
+          type: Directory
+      - name: shm
+        emptyDir: {medium: Memory, sizeLimit: 2Gi}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: vllm
+  namespace: llm
+  labels: {app: vllm}
+spec:
+  selector: {app: vllm}
+  ports:
+  - {name: http, port: 8000, targetPort: http}

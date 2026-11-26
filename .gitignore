@@ -11,3 +11,5 @@ venv/
 !.env.example
 benchmarks/results/
 coverage/
+benchmark/artifacts/
+__pycache__/
