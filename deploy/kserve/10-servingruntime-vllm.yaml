@@ -27,12 +27,17 @@ spec:
     - --enable-prompt-tokens-details
     - --enforce-eager
     - --reasoning-parser=qwen3
+    - --shutdown-timeout=60
     env:
     - {name: HF_HOME, value: /models/hf}
     - {name: HF_HUB_OFFLINE, value: "1"}
     volumeMounts:
     - {name: hf-cache, mountPath: /models/hf}
     - {name: shm, mountPath: /dev/shm}
+    lifecycle:
+      preStop:
+        exec:
+          command: ["sleep", "40"]
     startupProbe:
       httpGet: {path: /health, port: 8080}
       periodSeconds: 10
