@@ -1,0 +1,52 @@
+apiVersion: serving.kserve.io/v1alpha1
+kind: ServingRuntime
+metadata:
+  name: vllm-lfm
+  namespace: llm-kserve
+spec:
+  supportedModelFormats:
+  - name: vLLM
+    version: "1"
+    autoSelect: false
+  annotations:
+    prometheus.kserve.io/path: /metrics
+    prometheus.kserve.io/port: "8080"
+  containers:
+  - name: kserve-container
+    image: vllm/vllm-openai:v0.34.0
+    imagePullPolicy: IfNotPresent
+    command: ["vllm", "serve"]
+    args:
+    - LiquidAI/LFM2.5-2.6B
+    - --served-model-name=LiquidAI/LFM2.5-2.6B
+    - --port=8080
+    - --max-model-len=4096
+    - --max-num-seqs=32
+    - --kv-cache-memory=1073741824
+    - --enable-prefix-caching
+    - --enable-prompt-tokens-details
+    - --enforce-eager
+    - --reasoning-parser=qwen3
+    env:
+    - {name: HF_HOME, value: /models/hf}
+    - {name: HF_HUB_OFFLINE, value: "1"}
+    volumeMounts:
+    - {name: hf-cache, mountPath: /models/hf}
+    - {name: shm, mountPath: /dev/shm}
+    startupProbe:
+      httpGet: {path: /health, port: 8080}
+      periodSeconds: 10
+      failureThreshold: 60
+    readinessProbe:
+      httpGet: {path: /health, port: 8080}
+      periodSeconds: 5
+      failureThreshold: 3
+    livenessProbe:
+      httpGet: {path: /health, port: 8080}
+      periodSeconds: 20
+      failureThreshold: 3
+  volumes:
+  - name: hf-cache
+    hostPath: {path: /home/rekikyoussef/.cache/huggingface, type: Directory}
+  - name: shm
+    emptyDir: {medium: Memory, sizeLimit: 2Gi}

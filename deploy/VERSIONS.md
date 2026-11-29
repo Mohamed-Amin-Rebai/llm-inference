@@ -10,3 +10,13 @@
 | Gateway API CRDs | check cluster | v1.5.1 (llm-d v0.9.0) | llm-d release page | no |
 | llm-d endpoint picker | - | v0.10.0 (llm-d v0.9.0) | llm-d release page | no |
 Open: llm-d v0.9.0 was tested with vLLM v0.26.0, we run 0.34.0. A v1.0.0 mention (GIE v1.6.2) was not on the live release page. KServe LLMInferenceService docs pin GIE 0.3.0 (path B only).
+
+## Installed 28 to 29 Nov 2026 (verified on cluster)
+| Component | Version | Notes |
+|---|---|---|
+| cert-manager | chart and app v1.21.3 | namespace cert-manager, --set crds.enabled=true |
+| KServe CRDs | kserve-crd v0.21.0 | digest sha256:c8cebeaa0ecda5afa63c2a7e11de8f1e0f9ff7665eec1930b086e94850937bf1 |
+| KServe | kserve-resources v0.21.0 | digest sha256:2d189c8c9d51e1ad658f9a973eaf9ea73b251305e7f93507adb1b559303f1e9a; controller kserve/kserve-controller:v0.21.0; kube-rbac-proxy v0.18.0; Standard mode, gateway.disableIngressCreation=true |
+| Gateway API CRDs | v1.6.3 standard | owned by the k3s addon gateway-api-crd (kube-system), not installed by us |
+| KServe runtime | ServingRuntime vllm-lfm | image vllm/vllm-openai:v0.34.0, no default ClusterServingRuntimes in the Helm install |
+Benchmark rule: compare only within one session, interleaved (benchmark/scripts/alt.sh), record GPU state (benchmark/scripts/gpustate.py).

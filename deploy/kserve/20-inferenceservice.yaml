@@ -1,0 +1,19 @@
+apiVersion: serving.kserve.io/v1beta1
+kind: InferenceService
+metadata:
+  name: lfm
+  namespace: llm-kserve
+  annotations:
+    serving.kserve.io/deploymentMode: Standard
+spec:
+  predictor:
+    minReplicas: 1
+    maxReplicas: 1
+    runtimeClassName: nvidia
+    model:
+      modelFormat:
+        name: vLLM
+      runtime: vllm-lfm
+      resources:
+        requests: {cpu: "2", memory: 4Gi}
+        limits: {cpu: "4", memory: 8Gi, nvidia.com/gpu: "1"}

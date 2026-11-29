@@ -1,0 +1,54 @@
+{
+  "run_id": "e3-k3s-repeat-c50-r1",
+  "date_utc": "2026-11-28T17:48:31Z",
+  "backfilled": false,
+  "model": {
+    "name": "LiquidAI/LFM2.5-2.6B",
+    "revision": "7141b56cd4650af95c7c7b86983443aed050c96a",
+    "dtype": "bfloat16"
+  },
+  "serving_stack": {
+    "stack": "k3s-pod",
+    "vllm_version": "0.34.0",
+    "vllm_image": "vllm/vllm-openai:v0.34.0",
+    "vllm_flags": "--max-model-len 4096 --max-num-seqs 32 --kv-cache-memory=1073741824 --enable-prefix-caching --enable-prompt-tokens-details --reasoning-parser qwen3 --enforce-eager",
+    "replicas_loaded_on_gpu": "1",
+    "endpoint": "172.31.169.191:30080"
+  },
+  "hardware": {
+    "gpu": "NVIDIA GeForce RTX 4060 Ti",
+    "vram_total_mib": "16380",
+    "vram_used_before_run_mib": "7697",
+    "cpus": "8",
+    "ram_total_mib": "17986",
+    "kernel": "6.6.87.2-microsoft-standard-WSL2",
+    "platform": "WSL2",
+    "driver_kmd": "621.14",
+    "nvidia_smi_version": "620.70.03",
+    "cuda_umd": "13.5",
+    "queried_at": "run time"
+  },
+  "workload": {
+    "tool": "aiperf",
+    "aiperf_version": "0.14.0",
+    "endpoint_type": "chat",
+    "streaming": true,
+    "concurrency": "50",
+    "request_count": "200",
+    "isl": "512",
+    "osl": "128",
+    "ignore_eos": true,
+    "warmup": "20 requests at c10 before first run",
+    "run_start": "2026-11-28T18:48:36.383259",
+    "run_end": "2026-11-28T18:49:15.520246"
+  },
+  "generation_limits": {
+    "max_tokens": "128",
+    "sampling": "aiperf defaults, see inputs.json in the run folder"
+  },
+  "software": {
+    "docker": "Docker version 29.10.0, build fdd4b8e",
+    "k3s": "k3s version v1.37.2+k3s1 (f6973cb8)",
+    "helm": "v3.22.1+gd6c1a0e"
+  }
+}
