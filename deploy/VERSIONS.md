@@ -20,5 +20,4 @@ Open: llm-d v0.9.0 was tested with vLLM v0.26.0, we run 0.34.0. A v1.0.0 mention
 | Gateway API CRDs | v1.6.3 standard | owned by the k3s addon gateway-api-crd (kube-system), not installed by us |
 | KServe runtime | ServingRuntime vllm-lfm | image vllm/vllm-openai:v0.34.0, no default ClusterServingRuntimes in the Helm install |
 Benchmark rule: compare only within one session, interleaved (benchmark/scripts/alt.sh), record GPU state (benchmark/scripts/gpustate.py).
-| cert-manager | v1.21.3 | installed 28 Nov, crds.enabled=true |
 | llm-d router chart | llm-d-router-standalone v0.9.0 / v0.10.0 | oci://ghcr.io/llm-d/charts, pulled (helm show), not installed. v0.9.0 digest sha256:8150c840...25cd, v0.10.0 digest sha256:72e2478f...936e |
