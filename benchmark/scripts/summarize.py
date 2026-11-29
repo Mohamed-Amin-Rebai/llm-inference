@@ -3,7 +3,7 @@
 import csv, glob, json, os, shutil, statistics as st
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
 ART, RES = os.path.join(ROOT, "artifacts"), os.path.join(ROOT, "results")
-KEEP = ["metadata.json", "profile_export_aiperf.json", "gpu.csv"]
+KEEP = ["metadata.json", "profile_export_aiperf.json", "gpu.csv", "gpu_idle.csv"]
 def m(j, k, s="avg"):
     v = j.get(k); return v.get(s) if isinstance(v, dict) else None
 def gpu(path):
