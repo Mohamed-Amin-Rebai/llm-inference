@@ -16,3 +16,5 @@
 - roll-load6 mapping: all 82 failures ended after SIGTERM (0 before, 69 in 0..+10 s, 13 after +10 s). The old pod served without errors during preStop. Failures are drain-time (waiting/new requests on live connections), not preStop-time.
 - lb2 (2 KServe replicas, 1 GPU, plain NodePort): c10 145.6 tok/s, c50 496.9 tok/s, TTFT c50 2743 ms, 0 errors; requests split 188/232 over the run. Cross-session numbers, same-session control (lb1, lb2b) pending.
 - Same-session A B A (lb2, lb1, lb2b): 2 KServe replicas on 1 GPU = c10 146/148 tok/s, c50 497/500 tok/s; 1 replica = c10 351, c50 729. 2 replicas cost -58% (c10) and -31% (c50) throughput, ITL x2.3 to 2.5, c50 TTFT -22%. 0 errors. Confirms D2. lb1 matched the Nov 24 speed, so the "10% drift" did not appear in this session (cause unknown).
+- Correction: preStop is 40 s (not 15) in the YAML, grace 120 s. It gave no measurable benefit (roll-load6, 8.2% errors). Cleanup to 15 s or removal is deferred, because a rollout with 2 replicas on 2 GPU slices is untested (a third pod needs a slice).
+- Untested: rollout with 2 replicas (surge pod expected Pending).
