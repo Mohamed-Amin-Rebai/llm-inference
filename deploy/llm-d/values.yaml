@@ -1,0 +1,15 @@
+router:
+  modelServers:
+    matchLabels:
+      app: isvc.lfm-predictor
+  inferencePool:
+    targetPorts:
+    - number: 8080
+  epp:
+    resources:
+      requests: {cpu: 500m, memory: 512Mi}
+      limits: {memory: 2Gi}
+  proxy:
+    resources:
+      requests: {cpu: 500m, memory: 512Mi}
+      limits: {memory: 2Gi}
