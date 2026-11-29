@@ -2,7 +2,6 @@ router:
   modelServers:
     matchLabels:
       app: isvc.lfm-predictor
-  inferencePool:
     targetPorts:
     - number: 8080
   epp:
