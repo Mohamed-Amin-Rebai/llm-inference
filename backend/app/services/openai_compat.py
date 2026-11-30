@@ -59,6 +59,7 @@ class OpenAICompatAdapter:
                         raise LLMUnavailableError(
                             f"LLM endpoint returned HTTP {response.status_code}"
                         )
+                    truncated = False
                     async for line in response.aiter_lines():
                         if not line.startswith("data:"):
                             continue
@@ -68,12 +69,16 @@ class OpenAICompatAdapter:
                         choices = json.loads(data).get("choices") or []
                         if not choices:
                             continue
+                        if choices[0].get("finish_reason") == "length":
+                            truncated = True
                         delta = choices[0].get("delta") or {}
                         text = delta.get("content")
                         if not text and self._s.openai_show_reasoning:
                             text = delta.get("reasoning")
                         if text:
                             yield text
+                    if truncated:
+                        yield "\n\n[Answer cut off: the model reached the length limit. Try a shorter or simpler question.]"
         except LLMUnavailableError:
             raise
         except (httpx.HTTPError, ValueError) as error:
