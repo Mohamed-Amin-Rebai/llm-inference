@@ -14,10 +14,18 @@ from app.services.conversations import ConversationStore
 @lru_cache
 def get_store() -> ConversationStore:
     return ConversationStore()
-from app.services.ollama import OllamaAdapter, OllamaUnavailableError
+from app.services.errors import LLMUnavailableError
 
 router = APIRouter()
-adapter = OllamaAdapter(get_settings())
+_settings = get_settings()
+if _settings.llm_provider == "openai":
+    from app.services.openai_compat import OpenAICompatAdapter
+
+    adapter = OpenAICompatAdapter(_settings)
+else:
+    from app.services.ollama import OllamaAdapter
+
+    adapter = OllamaAdapter(_settings)
 
 
 @router.get("/health")
@@ -45,7 +53,7 @@ async def chat(request: ChatRequest, user_id: str = Depends(current_user_id)) ->
         get_store().add_message(user_id, request.conversation_id, "user", request.messages[-1].content)
     try:
         await adapter.check_model()
-    except OllamaUnavailableError as error:
+    except LLMUnavailableError as error:
         raise HTTPException(status_code=503, detail=str(error)) from error
 
     async def stream() -> AsyncIterator[str]:
@@ -54,7 +62,7 @@ async def chat(request: ChatRequest, user_id: str = Depends(current_user_id)) ->
             async for chunk in adapter.stream(request):
                 response_text += chunk
                 yield chunk
-        except OllamaUnavailableError as error:
+        except LLMUnavailableError as error:
             yield f"\n[Backend error: {error}]\n"
         finally:
             if response_text:

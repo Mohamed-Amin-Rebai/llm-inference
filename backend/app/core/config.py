@@ -8,6 +8,13 @@ class Settings(BaseSettings):
     ollama_base_url: str = "http://localhost:11434"
     ollama_model: str = "LiquidAI/lfm2.5-2.6b:latest"
     ollama_temperature: float = 0.7
+    llm_provider: str = "ollama"
+    openai_base_url: str = "http://localhost:8081"
+    openai_model: str = "LiquidAI/LFM2.5-2.6B"
+    openai_temperature: float = 0.7
+    openai_max_tokens: int = 2048
+    openai_timeout: float = 120.0
+    openai_show_reasoning: bool = False
     cors_origins: list[str] = ["http://localhost:3000"]
     database_url: str = ""
     clerk_jwks_url: str = ""

@@ -8,8 +8,7 @@ from app.core.config import Settings
 from app.models.chat import ChatRequest
 
 
-class OllamaUnavailableError(RuntimeError):
-    """Raised when Ollama cannot serve a request."""
+from app.services.errors import LLMUnavailableError as OllamaUnavailableError  # noqa: E402
 
 
 class OllamaAdapter:
