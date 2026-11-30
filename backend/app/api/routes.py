@@ -37,7 +37,7 @@ async def health() -> dict[str, str]:
 @router.get("/readiness")
 async def readiness() -> dict[str, str]:
     if not await adapter.is_ready():
-        raise HTTPException(status_code=503, detail="Ollama or the configured model is not ready")
+        raise HTTPException(status_code=503, detail="LLM endpoint or the configured model is not ready")
     return {"status": "ready"}
 
 
@@ -58,14 +58,16 @@ async def chat(request: ChatRequest, user_id: str = Depends(current_user_id)) ->
 
     async def stream() -> AsyncIterator[str]:
         response_text = ""
+        failed = False
         try:
             async for chunk in adapter.stream(request):
                 response_text += chunk
                 yield chunk
         except LLMUnavailableError as error:
+            failed = True
             yield f"\n[Backend error: {error}]\n"
         finally:
-            if response_text:
+            if response_text and not failed:
                 get_store().add_message(user_id, request.conversation_id, "assistant", response_text)
 
     return StreamingResponse(stream(), media_type="text/plain; charset=utf-8")
