@@ -4,11 +4,11 @@
 | vLLM / image | 0.34.0 / vllm/vllm-openai:v0.34.0 | same | image manifest | yes |
 | k3s / containerd / helm | v1.37.2+k3s1 / 2.3.7-k3s1 / v3.22.1 | same | installed | yes |
 | NVIDIA device plugin | chart and app 0.20.2 | same | helm repo | yes |
-| cert-manager | - | 1.18+ (KServe needs 1.15+) | KServe install guide | no |
-| KServe (Standard mode) | - | v0.21.0 | KServe install guide | no |
-| Gateway API Inference Extension | - | v1.5.0 (llm-d v0.9.0) | llm-d release page | no |
-| Gateway API CRDs | check cluster | v1.5.1 (llm-d v0.9.0) | llm-d release page | no |
-| llm-d endpoint picker | - | v0.10.0 (llm-d v0.9.0) | llm-d release page | no |
+| cert-manager | v1.21.3 | 1.18+ (KServe needs 1.15+) | KServe install guide | yes |
+| KServe (Standard mode) | v0.21.0 | v0.21.0 | KServe install guide | yes |
+| Gateway API Inference Extension | CRD bundle v1.5.0 | v1.5.0 (llm-d v0.9.0) | llm-d release page | yes |
+| Gateway API CRDs | v1.6.3 (k3s addon) | v1.5.1 (llm-d v0.9.0) | llm-d release page | yes |
+| llm-d endpoint picker | v0.9.0 (chart default) | v0.10.0 (llm-d v0.9.0) | llm-d release page | yes |
 Open: llm-d v0.9.0 was tested with vLLM v0.26.0, we run 0.34.0. A v1.0.0 mention (GIE v1.6.2) was not on the live release page. KServe LLMInferenceService docs pin GIE 0.3.0 (path B only).
 
 ## Installed 28 to 29 Nov 2026 (verified on cluster)
