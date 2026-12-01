@@ -38,3 +38,4 @@
 - D8: Atlas MongoDB (database smartchat) is the database. Local Mongo removed. Backend runs in WSL for now.
 - Reasoning leak: 1 of 51 runs (non-stream and stream mixed) put reasoning text and a think-close tag into content. Cause unknown, no filter added.
 - UI: one run took 40 to 45 s, not reproduced, cause unknown (close to the 2048 cap at 44 tok/s, calculated).
+- preStop removed from deploy/kserve/10-servingruntime-vllm.yaml (40 s gave no benefit, roll-load6). roll-load8 via router, no preStop, c50, COUNT=1500: 0 of 1500 failed, 679.86 tok/s, TTFT avg 3424 ms. NOT a clean test: runtime change rolled one pod about 1 min before the load, annotation patch came on top. One run, no baseline. Plain NodePort safety without preStop not tested. Revert if A B A shows harm.

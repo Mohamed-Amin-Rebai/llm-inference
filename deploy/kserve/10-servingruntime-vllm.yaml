@@ -34,10 +34,6 @@ spec:
     volumeMounts:
     - {name: hf-cache, mountPath: /models/hf}
     - {name: shm, mountPath: /dev/shm}
-    lifecycle:
-      preStop:
-        exec:
-          command: ["sleep", "40"]
     startupProbe:
       httpGet: {path: /health, port: 8080}
       periodSeconds: 10
