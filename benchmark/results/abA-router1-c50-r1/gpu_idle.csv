@@ -1,0 +1,2 @@
+pstate, clocks.current.sm [MHz], clocks.current.memory [MHz], power.draw [W], temperature.gpu, memory.used [MiB], utilization.gpu [%]
+P2, 2610 MHz, 8751 MHz, 29.30 W, 36.70, 14998 MiB, 2 %
