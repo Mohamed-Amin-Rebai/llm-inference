@@ -1,0 +1,6 @@
+kserve:
+  controller:
+    deploymentMode: Standard
+    gateway:
+      disableIngressCreation: true
+      disableIstioVirtualHost: true
