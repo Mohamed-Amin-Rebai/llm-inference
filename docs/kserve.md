@@ -12,8 +12,9 @@ Helm values: deploy/kserve/00-helm-values.yaml.
   nvidia (deploy/kserve/20-inferenceservice.yaml).
 - Resources per pod: requests cpu 2, memory 4Gi. Limits cpu 4, memory
   8Gi, nvidia.com/gpu 1.
-- Services: lfm-predictor (ClusterIP, port 80), lfm-external NodePort
-  30081 (direct to pod port 8080, bypasses the KServe agent).
+- Services: lfm-predictor (ClusterIP, port 80). lfm-external NodePort
+  30081 (direct to pod 8080, bypasses router) is deleted; recreate with
+  kubectl apply -f deploy/kserve/30-nodeport.yaml.
 
 ## Health checks (verified)
 
@@ -63,8 +64,8 @@ Plain NodePort is not safe for streams during a rollout (earlier runs
 
 ## Networking
 
-- Router entry: llmd-epp ClusterIP port 8081. NodePort 30081 for
-  direct access.
+- Router entry: llmd-epp ClusterIP port 8081. NodePort 30081 only
+  when recreated for direct-path benchmarks.
 - Istio is not installed. The VirtualServiceCRDNotFound warning was
   addressed with kserve.controller.gateway.disableIstioVirtualHost=true
   (helm revision 2). Gone: not proven.

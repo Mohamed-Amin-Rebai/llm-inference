@@ -57,8 +57,8 @@ Each item says verified or not verified.
 
 ## Fix list, in order
 
-1. Close or protect NodePort 30081 (bind to localhost, or add an API
-   key and NetworkPolicy). (vllm-external: done.)
+1. NodePort 30081 closed: Service lfm-external deleted on 2 Dec 2026
+   (YAML kept in deploy/kserve/30-nodeport.yaml). vllm-external: done.
 2. Bind uvicorn to 127.0.0.1: done.
 3. Check the Atlas allowlist. Rotate Clerk dev keys before any public
    use.

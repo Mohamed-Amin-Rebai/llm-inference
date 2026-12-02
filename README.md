@@ -202,17 +202,19 @@ kubectl -n llm-kserve wait --for=condition=Ready pod -l app=isvc.lfm-predictor -
 Endpoints (node IP and ClusterIP can change, check them first):
 
 ```bash
-curl -s -o /dev/null -w "%{http_code}\n" http://172.31.169.191:30081/health
+# NodePort deleted by default. To test: kubectl apply -f deploy/kserve/30-nodeport.yaml
+# curl -s -o /dev/null -w "%{http_code}\n" http://172.31.169.191:30081/health
 curl -s -o /dev/null -w "%{http_code}\n" http://10.43.88.38:8081/v1/models
 curl -s -o /dev/null -w "%{http_code}\n" http://localhost:8000/ready
 ```
 
-Each should print 200.
+Each active curl should print 200 (router and backend; NodePort is commented out).
 
 Benchmark (needs the aiperf venv, one leg takes about 2 to 5 min):
 
 ```bash
 source ~/projects/aiperf_venv/bin/activate
+# needs NodePort: kubectl apply -f deploy/kserve/30-nodeport.yaml first
 TAG=my-run STACK=kserve URL=172.31.169.191:30081 benchmark/scripts/bench.sh
 # STACK: standalone-venv | standalone-docker | k3s-pod | kserve | kserve-llmd
 # optional: ISL OSL COUNT REPS (defaults 512 128 200 3), runs c10 then c50

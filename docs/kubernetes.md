@@ -14,8 +14,8 @@ disabled. helm v3.22.1. Node: 8 CPU, 18 GB RAM, one RTX 4060 Ti 16 GB.
 - Deployment lfm-predictor (made by KServe): 2 pods, containers
   kserve-container (vLLM) and agent. Pod names change at every rollout.
 - Deployment llmd-epp: 1 pod, containers epp and envoy-proxy.
-- Services: lfm-predictor ClusterIP, lfm-external NodePort 30081,
-  llmd-epp ClusterIP 8081. ClusterIPs change after a reinstall.
+- Services: lfm-predictor ClusterIP, llmd-epp ClusterIP 8081.
+  lfm-external NodePort 30081 deleted (recreate on demand). ClusterIPs change after a reinstall.
 - Model weights: hostPath volume on the HF cache (read only offline,
   HF_HUB_OFFLINE=1), so pods do not redownload. shm: emptyDir 2Gi in
   memory.

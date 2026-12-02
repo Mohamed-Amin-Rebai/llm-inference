@@ -15,7 +15,7 @@ flowchart TD
   end
   P1 --> G[RTX 4060 Ti 16 GB<br/>time-sliced, 2 slices]
   P2 --> G
-  N[NodePort 30081] -.->|bypasses router| P1
+  N[NodePort 30081, optional, deleted by default] -.->|bypasses router| P1
   N -.-> P2
   FE -.->|sign-in| C[Clerk dev instance]
 ```
@@ -40,7 +40,7 @@ repeated here, see the install guides listed there.
 5. deploy/kserve/00-namespace.yaml.
 6. deploy/kserve/10-servingruntime-vllm.yaml (ServingRuntime).
 7. deploy/kserve/20-inferenceservice.yaml (2 replicas).
-8. deploy/kserve/30-nodeport.yaml (direct access, port 30081).
+8. deploy/kserve/30-nodeport.yaml (optional, direct access, port 30081; not applied by default).
 9. GAIE CRDs v1.5.0, then the llm-d router chart v0.9.0 with
    deploy/llm-d/values.yaml (release llmd).
 10. Backend with backend/.env, then the frontend (both in WSL).
