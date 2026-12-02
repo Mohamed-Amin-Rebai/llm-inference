@@ -1,0 +1,13 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: backend-config
+  namespace: app
+data:
+  LLM_PROVIDER: "openai"
+  OPENAI_BASE_URL: "http://llmd-epp.llm-kserve.svc.cluster.local:8081"
+  OPENAI_MODEL: "LiquidAI/LFM2.5-2.6B"
+  OPENAI_MAX_TOKENS: "2048"
+  OPENAI_TIMEOUT: "120"
+  OPENAI_SHOW_REASONING: "false"
+  CORS_ORIGINS: '["http://localhost:3000"]'
