@@ -13,8 +13,10 @@ Each item says verified or not verified.
 - CLERK_WEBHOOK_SECRET is set but no code reads it. Remove it or use it.
 - Clerk runs as a dev instance. Owner account and dashboard access are
   not verified.
-- No Kubernetes Secrets exist yet. The backend runs in WSL, so the
-  secrets live in a local .env file.
+- Secret backend-secret (ns app) holds DATABASE_URL, CLERK_JWKS_URL,
+  CLERK_ISSUER. Created by deploy/backend/create-secret.sh from
+  backend/.env, values never in git. Backend pod: uid 10001,
+  runAsNonRoot, read-only root fs, drop ALL caps. No NetworkPolicy.
 
 ## Exposure
 

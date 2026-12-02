@@ -124,6 +124,22 @@ Do not assume that Ollama GGUF support guarantees vLLM support for the
 original safetensors model. Verify the exact model architecture and chat
 template with the selected vLLM version before adding KServe or llm-d.
 
+### Backend in cluster
+
+Run from repo root. Needs docker, sudo, and backend/.env.
+
+```bash
+docker build -t smartchat-backend:0.1 backend/
+docker save smartchat-backend:0.1 | sudo k3s ctr images import -
+kubectl apply -f deploy/backend/00-namespace.yaml
+deploy/backend/create-secret.sh
+kubectl apply -f deploy/backend/
+kubectl -n app port-forward svc/backend 8000:8000
+```
+
+Stop WSL uvicorn first (same port). Fallback: start uvicorn in WSL.
+Frontend stays in WSL and talks to localhost:8000.
+
 ## Benchmark plan
 
 Use the same model revision, prompt corpus, generation limits, sampling

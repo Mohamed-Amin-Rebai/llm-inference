@@ -5,7 +5,7 @@
 ```mermaid
 flowchart TD
   U[Browser] --> FE[Next.js UI :3000<br/>WSL, dev server]
-  FE -->|Clerk JWT| BE[FastAPI backend :8000<br/>WSL]
+  FE -->|Clerk JWT| BE[FastAPI backend :8000<br/>ns app, port-forward]
   BE --> DB[(Atlas MongoDB<br/>smartchat)]
   BE -->|OpenAI API, stream| R
   subgraph K[k3s, namespace llm-kserve]
@@ -21,7 +21,7 @@ flowchart TD
 ```
 
 - Solid lines: the chat path. Dotted: other access.
-- The backend and the UI run in WSL, outside the cluster.
+- The backend runs in the cluster (ns app). The UI runs in WSL. Dev access: kubectl port-forward.
 - The router is one pod with two containers (epp, envoy-proxy).
 - KServe Standard mode: plain Deployment, no Knative, no Istio.
 
@@ -43,7 +43,7 @@ repeated here, see the install guides listed there.
 8. deploy/kserve/30-nodeport.yaml (optional, direct access, port 30081; not applied by default).
 9. GAIE CRDs v1.5.0, then the llm-d router chart v0.9.0 with
    deploy/llm-d/values.yaml (release llmd).
-10. Backend with backend/.env, then the frontend (both in WSL).
+10. Backend: image build, import, create-secret.sh, apply deploy/backend/. Then the frontend in WSL.
 
 Check after each step: kubectl get pods, then the precheck in
 docs/kubernetes.md (After a restart).
