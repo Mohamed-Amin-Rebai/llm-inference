@@ -1,0 +1,59 @@
+# Findings
+
+Tables: docs/report.md. All numbers are from one machine with one GPU,
+aiperf 0.14.0, ISL 512, OSL 128. Most legs are one run. Comparisons
+count only inside one session (cross-session drift about 10%).
+
+## 1. Overhead of Kubernetes and KServe is small
+
+At c10 and c50, a bare k3s pod, KServe with 1 replica and standalone
+vLLM are within about 1 to 3% in tok/s (c50: 725.6, 729.3 and 720.5).
+Standalone rows had a second replica loaded on the GPU (idle), so
+their VRAM is not comparable. Earlier A B A legs found no overhead
+beyond about +-5% (1 run per leg).
+
+## 2. A second replica on one GPU is slower
+
+KServe 2 replicas versus 1, same session: c10 145.6 vs 351.1 tok/s
+(-58%), c50 496.9 vs 729.3 (-31%). ITL rises from 23.9 to 61.0 ms at
+c10. c50 TTFT improves (2743 vs 3525 ms) because two queues drain
+in parallel. Cause not verified (time-slicing, no concurrent kernels).
+Scaling out cannot be shown on one GPU (decision D2).
+
+## 3. Batch size matters more than replicas here
+
+max-num-seqs 64 instead of 32: c50 944.3 vs 720.5 tok/s (+31%), TTFT
+1362 vs 3664 ms (-63%). The queue, not KV memory, limited throughput.
+The cluster still runs 32. Not changed, not re-measured in KServe.
+
+## 4. llm-d router: depends on the workload
+
+Random prompts, 2 replicas, 1 run per leg:
+- c10: +9% tok/s, TTFT 781 vs 1018 ms.
+- c50: tok/s 435.5 vs 497.1 (-12%), TTFT 3354 vs 2725 ms (+23%),
+  p99 TTFT 14787 vs 5185 ms. Cause not established. Plain legs differ
+  by 6.7%, so the gap is real but small in size.
+
+Shared-prefix prompts (80 prefixes of about 900 tokens), A B A:
+- c10: hit rate 66.7% vs 34 to 37%, TTFT 420 vs 740 ms, p99 unchanged.
+- c50: hit rate 56.6% vs 28.5%, TTFT 1705 vs 2486 ms, tok/s 502 vs
+  433 (+15.7%, plain legs differ 8.1%). p99 not better.
+
+Reading: the router pays a small cost per request and wins when the
+prefix cache can be reused. Prefix scoring is approximate (no
+kv-events). Scorer contribution not isolated. Multi-turn not tested.
+
+## 4b. Router during rollouts and failures
+
+- Rollout under load (c50): NodePort 9.33% failed (79 HTTP 500, 45
+  resets, 16 disconnects). Router 0.2% and 0.0%.
+- vLLM pod force-killed: 18 of 1500 failed (mid-stream cuts).
+- Router epp container stopped: 503 for about 3 s. Router pod
+  deleted: connect errors until Ready. The router is a single point
+  of failure.
+
+## 5. Workloads not run
+
+Long-input and long-output workloads, multi-turn KV-aware routing,
+pod CPU and memory over time under load, disaggregated serving
+(needs more GPUs). Retry behavior of the router is not established.
