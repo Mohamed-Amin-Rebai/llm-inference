@@ -31,7 +31,7 @@ FastAPI chat backend
 │   ├── app/                  # App Router pages and global styles
 │   ├── components/           # Chat UI components
 │   └── public/               # Static assets
-├── backend/                  # FastAPI service (implemented next)
+├── backend/                  # FastAPI service
 │   ├── app/
 │   │   ├── api/              # HTTP routes
 │   │   ├── core/             # Settings and shared infrastructure
@@ -42,7 +42,7 @@ FastAPI chat backend
 │   ├── base/
 │   ├── kserve/
 │   └── llm-d/
-├── benchmarks/               # Reproducible load tests and result exports
+├── benchmark/                # Scripts, raw artifacts (git-ignored), results
 ├── docs/                     # Architecture and experiment notes
 └── todo.txt                  # Original project notes
 ```
@@ -147,7 +147,7 @@ input/output workloads. Record:
 - Replica count and queueing behavior
 
 `nvidia aiperf` is the planned benchmark tool. Store raw results and the
-environment metadata under `benchmarks/results/` when benchmarking begins.
+environment metadata under `benchmark/results/` when benchmarking begins.
 
 ### Measuring Project 1 performance
 
@@ -182,3 +182,43 @@ values belong in environment files or deployment overlays, not in source code.
 The initial Kubernetes target is one GPU and one vLLM replica. Add replicas,
 tensor parallelism, or disaggregated serving only after the single-replica
 baseline is working and measured.
+
+## Validation commands
+
+Backend tests (no network, no Atlas):
+
+```bash
+cd backend && .venv/bin/python -m pytest -q
+```
+
+Cluster state after a restart:
+
+```bash
+kubectl get node -o jsonpath='{.items[0].status.allocatable.nvidia\.com/gpu}{"\n"}'
+kubectl -n llm-kserve get pods
+kubectl -n llm-kserve wait --for=condition=Ready pod -l app=isvc.lfm-predictor --timeout=300s
+```
+
+Endpoints (node IP and ClusterIP can change, check them first):
+
+```bash
+curl -s -o /dev/null -w "%{http_code}\n" http://172.31.169.191:30081/health
+curl -s -o /dev/null -w "%{http_code}\n" http://10.43.88.38:8081/v1/models
+curl -s -o /dev/null -w "%{http_code}\n" http://localhost:8000/ready
+```
+
+Each should print 200.
+
+Benchmark (needs the aiperf venv, one leg takes about 2 to 5 min):
+
+```bash
+source ~/projects/aiperf_venv/bin/activate
+TAG=my-run STACK=kserve URL=172.31.169.191:30081 benchmark/scripts/bench.sh
+# STACK: standalone-venv | standalone-docker | k3s-pod | kserve | kserve-llmd
+# optional: ISL OSL COUNT REPS (defaults 512 128 200 3), runs c10 then c50
+python3 benchmark/scripts/summarize.py
+python3 benchmark/scripts/mkreport.py > docs/report.md
+```
+
+More: docs/ (vllm, kserve, llm-d, kubernetes, security, architecture,
+report, report-findings) and DECISIONS.md.
