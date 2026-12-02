@@ -1,0 +1,6 @@
+pod/lfm-predictor-6cd654677f-khhs5 tokens queried 188781 hit 47040 rate 24.9%
+pod/lfm-predictor-6cd654677f-v6xf9 tokens queried 174309 hit 53056 rate 30.4%
+total hit rate 27.6%
+ttft avg 2319.1591947274997 p99 8176.967821709997
+tok/s 450.28936969229284 req lat avg 14292.1478987525
+err% 0.0

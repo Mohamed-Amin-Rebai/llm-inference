@@ -1,0 +1,2 @@
+pod/lfm-predictor-6cd654677f-khhs5 164525.0 57536.0
+pod/lfm-predictor-6cd654677f-v6xf9 198841.0 49280.0

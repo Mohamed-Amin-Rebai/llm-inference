@@ -1,0 +1,2 @@
+pod/lfm-predictor-6cd654677f-khhs5 0.0 0.0
+pod/lfm-predictor-6cd654677f-v6xf9 0.0 0.0
