@@ -1,0 +1,99 @@
+import asyncio
+import json
+
+import httpx
+import pytest
+
+from app.core.config import Settings
+from app.models.chat import ChatMessage, ChatRequest
+from app.services import openai_compat
+from app.services.errors import LLMUnavailableError
+
+REAL = httpx.AsyncClient
+MODEL = "LiquidAI/LFM2.5-2.6B"
+REQ = ChatRequest(
+    conversation_id="c1",
+    messages=[ChatMessage(role="user", content="hi")],
+)
+
+
+def chunk(delta, finish=None):
+    d = {"choices": [{"delta": delta, "finish_reason": finish}]}
+    return "data: " + json.dumps(d) + "\n\n"
+
+
+def patch(monkeypatch, handler):
+    def make(*a, **k):
+        t = httpx.MockTransport(handler)
+        return REAL(transport=t, timeout=k.get("timeout"))
+
+    monkeypatch.setattr(openai_compat.httpx, "AsyncClient", make)
+
+
+def sse(parts, status=200):
+    def handler(request):
+        return httpx.Response(status, text="".join(parts))
+
+    return handler
+
+
+def adapter(show=False):
+    s = Settings(openai_base_url="http://x", openai_show_reasoning=show)
+    return openai_compat.OpenAICompatAdapter(s)
+
+
+def collect(a):
+    async def go():
+        return [c async for c in a.stream(REQ)]
+
+    return asyncio.run(go())
+
+
+DONE = "data: [DONE]\n\n"
+
+
+def test_reasoning_hidden(monkeypatch):
+    parts = [chunk({"reasoning": "think"}), chunk({"content": "Hi"}), DONE]
+    patch(monkeypatch, sse(parts))
+    assert collect(adapter(False)) == ["Hi"]
+
+
+def test_reasoning_shown(monkeypatch):
+    parts = [chunk({"reasoning": "think"}), chunk({"content": "Hi"}), DONE]
+    patch(monkeypatch, sse(parts))
+    assert collect(adapter(True)) == ["think", "Hi"]
+
+
+def test_truncation_notice(monkeypatch):
+    parts = [chunk({"content": "Hi"}, "length"), DONE]
+    patch(monkeypatch, sse(parts))
+    out = collect(adapter())
+    assert out[0] == "Hi"
+    assert "Answer cut off" in out[-1]
+
+
+def test_http_500_raises(monkeypatch):
+    patch(monkeypatch, sse(["boom"], status=500))
+    with pytest.raises(LLMUnavailableError):
+        collect(adapter())
+
+
+def test_missing_model_raises(monkeypatch):
+    body = {"data": [{"id": "other"}]}
+    patch(monkeypatch, lambda r: httpx.Response(200, json=body))
+    with pytest.raises(LLMUnavailableError):
+        asyncio.run(adapter().check_model())
+
+
+def test_model_present_ok(monkeypatch):
+    body = {"data": [{"id": MODEL}]}
+    patch(monkeypatch, lambda r: httpx.Response(200, json=body))
+    asyncio.run(adapter().check_model())
+
+
+def test_not_ready_when_unreachable(monkeypatch):
+    def boom(request):
+        raise httpx.ConnectError("x", request=request)
+
+    patch(monkeypatch, boom)
+    assert asyncio.run(adapter().is_ready()) is False
