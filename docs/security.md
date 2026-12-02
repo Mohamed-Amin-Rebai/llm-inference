@@ -18,14 +18,14 @@ Each item says verified or not verified.
 
 ## Exposure
 
-- Backend: uvicorn on 0.0.0.0:8000 (all interfaces). Verified.
-  Not verified: whether the LAN can reach it (WSL network mode unknown).
+- Backend: uvicorn on 127.0.0.1:8000 since 2 Dec (was 0.0.0.0). Verified
+  with ss. The Windows browser still reaches it (/health 200).
 - NodePort lfm-external 30081 goes straight to the vLLM pods, past the
   router. Verified it exists. vLLM starts without an API key flag
   (inference, not tested from another host), so anyone who reaches the
   node can call the model.
-- NodePort vllm-external 30080 points at a Deployment with 0 replicas.
-  Dangling Service, remove it.
+- NodePort vllm-external 30080 was dangling (Deployment at 0 replicas).
+  Deleted from the cluster on 2 Dec. The YAML stays in deploy/base.
 - Router (llmd-epp 8081) is ClusterIP only. Verified.
 - EPP metrics port 9090 needs a bearer token (HTTP 401 verified).
 - All traffic is plain HTTP. No TLS, no Ingress or Gateway.
@@ -58,8 +58,8 @@ Each item says verified or not verified.
 ## Fix list, in order
 
 1. Close or protect NodePort 30081 (bind to localhost, or add an API
-   key and NetworkPolicy). Delete Service vllm-external.
-2. Bind uvicorn to 127.0.0.1 unless LAN access is needed.
+   key and NetworkPolicy). (vllm-external: done.)
+2. Bind uvicorn to 127.0.0.1: done.
 3. Check the Atlas allowlist. Rotate Clerk dev keys before any public
    use.
 4. Add rate limits and TLS (Gateway or Ingress) before any public
