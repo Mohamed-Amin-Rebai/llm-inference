@@ -1,0 +1,68 @@
+# Security review
+
+Scope: this dev machine (WSL2, one node). Not a production review.
+Each item says verified or not verified.
+
+## Secrets
+
+- Verified: backend/.env, frontend/.env, frontend/.env.local are
+  git-ignored. Tracked files hold only .env.example with empty secret
+  fields. No Mongo URL, Clerk key or webhook secret in tracked files or
+  in git history (git grep and git log -S).
+- The Atlas password was pasted in a chat once and rotated.
+- CLERK_WEBHOOK_SECRET is set but no code reads it. Remove it or use it.
+- Clerk runs as a dev instance. Owner account and dashboard access are
+  not verified.
+- No Kubernetes Secrets exist yet. The backend runs in WSL, so the
+  secrets live in a local .env file.
+
+## Exposure
+
+- Backend: uvicorn on 0.0.0.0:8000 (all interfaces). Verified.
+  Not verified: whether the LAN can reach it (WSL network mode unknown).
+- NodePort lfm-external 30081 goes straight to the vLLM pods, past the
+  router. Verified it exists. vLLM starts without an API key flag
+  (inference, not tested from another host), so anyone who reaches the
+  node can call the model.
+- NodePort vllm-external 30080 points at a Deployment with 0 replicas.
+  Dangling Service, remove it.
+- Router (llmd-epp 8081) is ClusterIP only. Verified.
+- EPP metrics port 9090 needs a bearer token (HTTP 401 verified).
+- All traffic is plain HTTP. No TLS, no Ingress or Gateway.
+
+## Authentication and data
+
+- /api/chat and the /api/conversations routes need a Clerk bearer
+  token. Verified: 401 without a token. JWT is RS256, the issuer is
+  compared exactly (a trailing slash gave 401). Audience is not
+  checked (verify_aud false).
+- /health and /ready need no token. Verified for /ready (200).
+- Conversation ownership is checked in the store (_owned). Tested only
+  with a fake store. The real MongoDB logic is not tested.
+- CORS allows http://localhost:3000 only.
+- Atlas: the network allowlist is not verified. Check that it does not
+  allow 0.0.0.0/0.
+
+## Resource limits
+
+- vLLM pods: cpu 4, memory 8Gi, gpu 1 limits. EPP and proxy: 2Gi
+  memory limit.
+- Output cap per request: 2048 tokens. No per-user rate limit seen in
+  the routes code.
+- One GPU is shared by time-slicing, so a heavy client slows everyone.
+- Verified: no NetworkPolicy in llm-kserve, so any pod can reach any
+  other pod. Pod securityContext is empty. The Hugging Face cache is a
+  hostPath of the whole cache directory. Container-level security
+  context and the volumeMount readOnly flag are not checked.
+
+## Fix list, in order
+
+1. Close or protect NodePort 30081 (bind to localhost, or add an API
+   key and NetworkPolicy). Delete Service vllm-external.
+2. Bind uvicorn to 127.0.0.1 unless LAN access is needed.
+3. Check the Atlas allowlist. Rotate Clerk dev keys before any public
+   use.
+4. Add rate limits and TLS (Gateway or Ingress) before any public
+   exposure.
+5. Run the router with 2 replicas (single point of failure, see
+   llm-d.md).
