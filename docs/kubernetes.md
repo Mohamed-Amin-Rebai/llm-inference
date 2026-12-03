@@ -65,6 +65,6 @@ disabled. helm v3.22.1. Node: 8 CPU, 18 GB RAM, one RTX 4060 Ti 16 GB.
 
 ## Not covered
 
-- Ingress or Gateway exposure, TLS, NetworkPolicy.
+- Ingress or Gateway exposure, TLS, egress policy, policy in ns app.
 - Pod CPU and memory over time under load.
-- Backend and frontend as cluster workloads.
+- Frontend as cluster workload. Backend runs in ns app.

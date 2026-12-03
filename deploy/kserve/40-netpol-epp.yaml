@@ -1,0 +1,12 @@
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata: {name: epp-ingress, namespace: llm-kserve}
+spec:
+  podSelector:
+    matchLabels: {llm-d-router-gateway: llmd-epp}
+  policyTypes: [Ingress]
+  ingress:
+  - from:
+    - namespaceSelector:
+        matchLabels: {kubernetes.io/metadata.name: app}
+    ports: [{port: 8081, protocol: TCP}]

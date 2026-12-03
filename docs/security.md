@@ -16,7 +16,7 @@ Each item says verified or not verified.
 - Secret backend-secret (ns app) holds DATABASE_URL, CLERK_JWKS_URL,
   CLERK_ISSUER. Created by deploy/backend/create-secret.sh from
   backend/.env, values never in git. Backend pod: uid 10001,
-  runAsNonRoot, read-only root fs, drop ALL caps. No NetworkPolicy.
+  runAsNonRoot, read-only root fs, drop ALL caps. No policy in ns app.
 
 ## Exposure
 
@@ -52,8 +52,9 @@ Each item says verified or not verified.
 - Output cap per request: 2048 tokens. No per-user rate limit seen in
   the routes code.
 - One GPU is shared by time-slicing, so a heavy client slows everyone.
-- Verified: no NetworkPolicy in llm-kserve, so any pod can reach any
-  other pod. Pod securityContext is empty. The Hugging Face cache is a
+- Verified 3 Dec: NetworkPolicy in llm-kserve limits ingress to the
+  router and vLLM pods (egress open). vLLM and EPP pod securityContext
+  is empty. The Hugging Face cache is a
   hostPath of the whole cache directory. Container-level security
   context and the volumeMount readOnly flag are not checked.
 
@@ -62,8 +63,10 @@ Each item says verified or not verified.
 1. NodePort 30081 closed: Service lfm-external deleted on 2 Dec 2026
    (YAML kept in deploy/kserve/30-nodeport.yaml). vllm-external: done.
 2. Bind uvicorn to 127.0.0.1: done.
-3. Check the Atlas allowlist. Rotate Clerk dev keys before any public
-   use.
+3. NetworkPolicy in llm-kserve: done (epp-ingress, vllm-ingress, tested
+   3 Dec 2026). Egress not restricted, ns app has none.
+3b. Check the Atlas allowlist (needs dashboard access, not verified).
+   Rotate Clerk dev keys before any public use.
 4. Add rate limits and TLS (Gateway or Ingress) before any public
    exposure.
 5. Run the router with 2 replicas (single point of failure, see

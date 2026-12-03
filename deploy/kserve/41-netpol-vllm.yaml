@@ -1,0 +1,12 @@
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata: {name: vllm-ingress, namespace: llm-kserve}
+spec:
+  podSelector:
+    matchLabels: {app: isvc.lfm-predictor}
+  policyTypes: [Ingress]
+  ingress:
+  - from:
+    - podSelector:
+        matchLabels: {llm-d-router-gateway: llmd-epp}
+    ports: [{port: 8080, protocol: TCP}]
