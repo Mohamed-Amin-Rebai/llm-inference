@@ -1,5 +1,5 @@
 import json
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Callable
 
 import httpx
 
@@ -10,6 +10,8 @@ from app.services.errors import LLMUnavailableError
 
 class OpenAICompatAdapter:
     """OpenAI-compatible endpoint: vLLM, KServe, llm-d router."""
+
+    supports_session_token = True
 
     def __init__(self, settings: Settings) -> None:
         self._s = settings
@@ -42,7 +44,12 @@ class OpenAICompatAdapter:
                 f"Model '{self._s.openai_model}' not served. Available: {', '.join(ids) or 'none'}"
             )
 
-    async def stream(self, request: ChatRequest) -> AsyncIterator[str]:
+    async def stream(
+        self,
+        request: ChatRequest,
+        session_token: str | None = None,
+        on_token: Callable[[str], None] | None = None,
+    ) -> AsyncIterator[str]:
         body = {
             "model": self._s.openai_model,
             "stream": True,
@@ -51,14 +58,18 @@ class OpenAICompatAdapter:
             "messages": [{"role": m.role, "content": m.content} for m in request.messages],
         }
         url = self._base + "/v1/chat/completions"
+        headers = {"x-session-token": session_token} if session_token else {}
         try:
             async with httpx.AsyncClient(timeout=self._timeout()) as client:
-                async with client.stream("POST", url, json=body) as response:
+                async with client.stream("POST", url, json=body, headers=headers) as response:
                     if response.status_code != 200:
                         await response.aread()
                         raise LLMUnavailableError(
                             f"LLM endpoint returned HTTP {response.status_code}"
                         )
+                    new = response.headers.get("x-session-token")
+                    if new and on_token:
+                        on_token(new)
                     truncated = False
                     async for line in response.aiter_lines():
                         if not line.startswith("data:"):

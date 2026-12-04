@@ -58,6 +58,13 @@ class ConversationStore:
         if not self.conversations.find_one({"_id": conversation_id, "userId": user_id}, {"_id": 1}):
             raise KeyError(conversation_id)
 
+    def get_session_token(self, user_id: str, conversation_id: str) -> str | None:
+        doc = self.conversations.find_one({"_id": conversation_id, "userId": user_id}, {"sessionToken": 1})
+        return (doc or {}).get("sessionToken")
+
+    def set_session_token(self, user_id: str, conversation_id: str, token: str) -> None:
+        self.conversations.update_one({"_id": conversation_id, "userId": user_id}, {"$set": {"sessionToken": token}})
+
     @staticmethod
     def _conversation(document: dict[str, Any]) -> dict[str, Any]:
         return {"id": document["_id"], "title": document["title"], "created_at": document["createdAt"], "updated_at": document["updatedAt"]}

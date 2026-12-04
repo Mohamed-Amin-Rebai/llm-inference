@@ -97,3 +97,47 @@ def test_not_ready_when_unreachable(monkeypatch):
 
     patch(monkeypatch, boom)
     assert asyncio.run(adapter().is_ready()) is False
+
+
+def collect_kw(a, **kw):
+    async def go():
+        return [c async for c in a.stream(REQ, **kw)]
+
+    return asyncio.run(go())
+
+
+def hdr_handler(seen, resp_headers=None):
+    def handler(request):
+        seen.append(request.headers.get("x-session-token"))
+        text = chunk({"content": "Hi"}) + DONE
+        return httpx.Response(200, text=text, headers=resp_headers or {})
+
+    return handler
+
+
+def test_token_header_sent(monkeypatch):
+    seen = []
+    patch(monkeypatch, hdr_handler(seen))
+    assert collect_kw(adapter(), session_token="t1") == ["Hi"]
+    assert seen == ["t1"]
+
+
+def test_no_token_no_header(monkeypatch):
+    seen = []
+    patch(monkeypatch, hdr_handler(seen))
+    assert collect_kw(adapter()) == ["Hi"]
+    assert seen == [None]
+
+
+def test_on_token_called(monkeypatch):
+    got = []
+    patch(monkeypatch, hdr_handler([], {"x-session-token": "new1"}))
+    collect_kw(adapter(), on_token=got.append)
+    assert got == ["new1"]
+
+
+def test_on_token_absent(monkeypatch):
+    got = []
+    patch(monkeypatch, hdr_handler([]))
+    collect_kw(adapter(), on_token=got.append)
+    assert got == []

@@ -10,6 +10,7 @@ class FakeStore:
     def __init__(self):
         self.owned = {("u1", "c1")}
         self.saved = []
+        self.tokens = {}
 
     def _owned(self, user_id, cid):
         if (user_id, cid) not in self.owned:
@@ -17,6 +18,12 @@ class FakeStore:
 
     def add_message(self, user_id, cid, role, content):
         self.saved.append((role, content))
+
+    def get_session_token(self, user_id, cid):
+        return self.tokens.get((user_id, cid))
+
+    def set_session_token(self, user_id, cid, token):
+        self.tokens[(user_id, cid)] = token
 
 
 class FakeAdapter:
@@ -32,6 +39,20 @@ class FakeAdapter:
             yield c
         if self.fail:
             raise LLMUnavailableError("cut")
+
+
+class TokenAdapter(FakeAdapter):
+    supports_session_token = True
+
+    def __init__(self, new="tok1"):
+        super().__init__(chunks=["ok"])
+        self.new, self.seen = new, []
+
+    async def stream(self, request, session_token=None, on_token=None):
+        self.seen.append(session_token)
+        if on_token:
+            on_token(self.new)
+        yield "ok"
 
 
 BODY = {"conversation_id": "c1", "messages": [{"role": "user", "content": "hi"}]}
@@ -82,3 +103,21 @@ def test_failed_stream_not_saved(monkeypatch):
     r = c.post("/api/chat", json=BODY)
     assert "Backend error" in r.text
     assert s.saved == [("user", "hi")]
+
+
+def test_token_saved_then_sent(monkeypatch):
+    a = TokenAdapter()
+    c, s = make(monkeypatch, a)
+    assert c.post("/api/chat", json=BODY).status_code == 200
+    assert s.tokens == {("u1", "c1"): "tok1"}
+    a.new = "tok2"
+    assert c.post("/api/chat", json=BODY).status_code == 200
+    assert a.seen == [None, "tok1"]
+    assert s.tokens == {("u1", "c1"): "tok2"}
+
+
+def test_no_token_for_other_user(monkeypatch):
+    a = TokenAdapter()
+    c, s = make(monkeypatch, a, user="u2")
+    assert c.post("/api/chat", json=BODY).status_code == 404
+    assert a.seen == [] and s.tokens == {}

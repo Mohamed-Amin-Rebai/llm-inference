@@ -56,11 +56,16 @@ async def chat(request: ChatRequest, user_id: str = Depends(current_user_id)) ->
     except LLMUnavailableError as error:
         raise HTTPException(status_code=503, detail=str(error)) from error
 
+    kwargs: dict = {}
+    if getattr(adapter, "supports_session_token", False):
+        kwargs["session_token"] = get_store().get_session_token(user_id, request.conversation_id)
+        kwargs["on_token"] = lambda t: get_store().set_session_token(user_id, request.conversation_id, t)
+
     async def stream() -> AsyncIterator[str]:
         response_text = ""
         failed = False
         try:
-            async for chunk in adapter.stream(request):
+            async for chunk in adapter.stream(request, **kwargs):
                 response_text += chunk
                 yield chunk
         except LLMUnavailableError as error:
