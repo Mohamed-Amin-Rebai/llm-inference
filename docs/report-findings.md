@@ -41,7 +41,7 @@ Shared-prefix prompts (80 prefixes of about 900 tokens), A B A:
 
 Reading: the router pays a small cost per request and wins when the
 prefix cache can be reused. Prefix scoring is approximate (no
-kv-events). Scorer contribution not isolated. Multi-turn not tested.
+kv-events). Scorer contribution not isolated. Multi-turn: see D11 and D12 in DECISIONS.md.
 
 ## 4b. Router during rollouts and failures
 
@@ -54,6 +54,7 @@ kv-events). Scorer contribution not isolated. Multi-turn not tested.
 
 ## 5. Workloads not run
 
-Long-input and long-output workloads, multi-turn KV-aware routing,
+Long-input and long-output workloads, multi-turn with live answers
+fed back (fixed-text multi-turn done, see D11 and D12),
 pod CPU and memory over time under load, disaggregated serving
 (needs more GPUs). Retry behavior of the router is not established.

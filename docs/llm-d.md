@@ -39,7 +39,7 @@ Prefix workload, 80 prefixes of about 900 tokens, 400 requests:
 | c50 | 28.5% / 56.6% | 2486 / 1705 ms | 433 / 502 |
 
 Hit rate about 2x. p99 TTFT is not better. At c50 router tok/s is +15.7%
-over the plain mean (plain legs differ 8.1%). Multi-turn: not tested.
+over the plain mean (plain legs differ 8.1%). Multi-turn: see D11 and D12 in DECISIONS.md.
 
 Rollout under load (c50, 1500 requests): NodePort 140 failed (9.33%),
 router 3 and 0. The router removes HTTP 500, resets and disconnects.
