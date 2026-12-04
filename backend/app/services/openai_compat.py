@@ -1,3 +1,4 @@
+import asyncio
 import json
 from collections.abc import AsyncIterator, Callable
 
@@ -12,6 +13,8 @@ class OpenAICompatAdapter:
     """OpenAI-compatible endpoint: vLLM, KServe, llm-d router."""
 
     supports_session_token = True
+    _RETRIES = 2
+    _PAUSE = 1.5
 
     def __init__(self, settings: Settings) -> None:
         self._s = settings
@@ -44,6 +47,21 @@ class OpenAICompatAdapter:
                 f"Model '{self._s.openai_model}' not served. Available: {', '.join(ids) or 'none'}"
             )
 
+    async def _open(self, client, url, body, headers):
+        for attempt in range(self._RETRIES + 1):
+            last = attempt == self._RETRIES
+            try:
+                request = client.build_request("POST", url, json=body, headers=headers)
+                response = await client.send(request, stream=True)
+            except (httpx.ConnectError, httpx.ConnectTimeout):
+                if last:
+                    raise
+            else:
+                if response.status_code != 503 or last:
+                    return response
+                await response.aclose()
+            await asyncio.sleep(self._PAUSE)
+
     async def stream(
         self,
         request: ChatRequest,
@@ -61,7 +79,8 @@ class OpenAICompatAdapter:
         headers = {"x-session-token": session_token} if session_token else {}
         try:
             async with httpx.AsyncClient(timeout=self._timeout()) as client:
-                async with client.stream("POST", url, json=body, headers=headers) as response:
+                response = await self._open(client, url, body, headers)
+                try:
                     if response.status_code != 200:
                         await response.aread()
                         raise LLMUnavailableError(
@@ -90,6 +109,8 @@ class OpenAICompatAdapter:
                             yield text
                     if truncated:
                         yield "\n\n[Answer cut off: the model reached the length limit. Try a shorter or simpler question.]"
+                finally:
+                    await response.aclose()
         except LLMUnavailableError:
             raise
         except (httpx.HTTPError, ValueError) as error:

@@ -141,3 +141,47 @@ def test_on_token_absent(monkeypatch):
     patch(monkeypatch, hdr_handler([]))
     collect_kw(adapter(), on_token=got.append)
     assert got == []
+
+
+def seq_handler(statuses, seen):
+    def handler(request):
+        seen.append(1)
+        st = statuses[min(len(seen) - 1, len(statuses) - 1)]
+        if st == "conn":
+            raise httpx.ConnectError("x", request=request)
+        if st != 200:
+            return httpx.Response(st, text="no")
+        return httpx.Response(200, text=chunk({"content": "Hi"}) + DONE)
+
+    return handler
+
+
+def run_seq(monkeypatch, statuses):
+    seen = []
+    monkeypatch.setattr(openai_compat.OpenAICompatAdapter, "_PAUSE", 0)
+    patch(monkeypatch, seq_handler(statuses, seen))
+    return seen
+
+
+def test_retry_503_then_ok(monkeypatch):
+    seen = run_seq(monkeypatch, [503, 200])
+    assert collect(adapter()) == ["Hi"] and len(seen) == 2
+
+
+def test_retry_connect_error_then_ok(monkeypatch):
+    seen = run_seq(monkeypatch, ["conn", 200])
+    assert collect(adapter()) == ["Hi"] and len(seen) == 2
+
+
+def test_retry_gives_up_after_three(monkeypatch):
+    seen = run_seq(monkeypatch, [503])
+    with pytest.raises(LLMUnavailableError):
+        collect(adapter())
+    assert len(seen) == 3
+
+
+def test_500_not_retried(monkeypatch):
+    seen = run_seq(monkeypatch, [500])
+    with pytest.raises(LLMUnavailableError):
+        collect(adapter())
+    assert len(seen) == 1
