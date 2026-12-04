@@ -75,9 +75,9 @@ Retry of failed requests: not established.
 ## Install and upgrade
 
 - Release llmd, ns llm-kserve, chart llm-d-router-standalone v0.9.0. Rev 1: install 29 Nov. Rev 2: upgrade 4 Dec.
-- Rev 1 install command and chart ref: not recorded.
-- Rev 2 (affinity): helm -n llm-kserve upgrade llmd CHART_REF --reuse-values -f deploy/llm-d/values-affinity.yaml
-  CHART_REF = the chart ref used at install (not recorded). Not re-run to test this exact string.
+- Chart ref: oci://ghcr.io/llm-d/charts/llm-d-router-standalone, --version v0.9.0. Rev 1 install flags: not recorded.
+- Rev 2 (affinity): helm -n llm-kserve upgrade llmd oci://ghcr.io/llm-d/charts/llm-d-router-standalone --version v0.9.0 --reuse-values -f deploy/llm-d/values-affinity.yaml
+  Same command with --set router.epp.replicas=2 ran 4 Dec (rev 3, D16), rolled back to rev 4 = rev 2 config.
 - Back-out: helm -n llm-kserve rollback llmd 1
 - Check live values: helm -n llm-kserve get values llmd
 - EPP config apiVersion in use: llm-d.ai/v1alpha1, kind EndpointPickerConfig (config file, no CRD).
