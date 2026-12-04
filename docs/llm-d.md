@@ -68,5 +68,18 @@ Retry of failed requests: not established.
 
 - Disaggregated serving (prefill/decode split): needs several GPUs,
   not available here, not tested.
-- Session affinity, kv-events (precise prefix routing): not tested.
+- kv-events (precise prefix routing): not tested.
+- Session affinity: tested, see D13 and D14.
 - EPP metrics on 9090: needs a token, not read.
+
+## Install and upgrade
+
+- Release llmd, ns llm-kserve, chart llm-d-router-standalone v0.9.0. Rev 1: install 29 Nov. Rev 2: upgrade 4 Dec.
+- Rev 1 install command and chart ref: not recorded.
+- Rev 2 (affinity): helm -n llm-kserve upgrade llmd CHART_REF --reuse-values -f deploy/llm-d/values-affinity.yaml
+  CHART_REF = the chart ref used at install (not recorded). Not re-run to test this exact string.
+- Back-out: helm -n llm-kserve rollback llmd 1
+- Check live values: helm -n llm-kserve get values llmd
+- EPP config apiVersion in use: llm-d.ai/v1alpha1, kind EndpointPickerConfig (config file, no CRD).
+- Stale example in chart v0.9.0: config/charts/README.md:177 and routerlib/values.yaml:48 show
+  apiVersion inference.networking.x-k8s.io/v1alpha1. Templates (_config.yaml) and the live config use llm-d.ai/v1alpha1.

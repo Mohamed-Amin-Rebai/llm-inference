@@ -58,3 +58,12 @@ Long-input and long-output workloads, multi-turn with live answers
 fed back (fixed-text multi-turn done, see D11 and D12),
 pod CPU and memory over time under load, disaggregated serving
 (needs more GPUs). Retry behavior of the router is not established.
+
+## 6. Session affinity (D13, D14)
+
+Scorer session-affinity-scorer weight 3 (helm llmd rev 2). Token x-session-token must be echoed by the client.
+Sequential probe (20 sessions x 3 turns, A B A): control 2.5% and 10% same pod, echo 100%. Pods balanced 30/30.
+c50 multi-turn (200 sessions x 3 turns, 600 of 600 ok per leg, A B A): hit rate 79.3% / 78.5% / 78.0%,
+TTFT avg 1009 / 1038 / 1057 ms, tok/s 569 / 579 / 611. No measurable effect, echo inside the control spread.
+Not verified: pinning at c50, cause (hypothesis: prefix scorer already co-locates). 1 run per leg, user text only.
+The UI does not echo the token yet: backend change not done.
