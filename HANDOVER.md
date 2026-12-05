@@ -26,3 +26,15 @@
 - Router is a single point of failure (killepp1, killepc1). 2 EPP replicas: tested, no gain, about 3 s outage (D16). Backend retry (0.3, D17): failures 22% to 0 to 4% at an EPP container kill, not removed.
 - kv-events, EPP metrics on 9090: not tested.
 - Security leftovers: see docs/security.md and section 9 of the last handoff.
+
+## Next (planned, not started)
+- UI header on turn 2 and stale-token test (no benchmark).
+- Pinning at c50: log the pod per response in affinity_c50.py, one control and one echo leg.
+- Scorer contribution (EPP metrics on 9090, needs a token). Long-input and long-output workloads.
+- Report: docs/LLM_Serving_Report.pdf (5 Dec). D18: keep 2.6B with thinking mode.
+
+## Next (planned, not started)
+- UI header on turn 2 and stale-token test (no benchmark).
+- Pinning at c50: log the pod per response in affinity_c50.py, one control and one echo leg.
+- Scorer contribution (EPP metrics on 9090, needs a token). Long-input and long-output workloads.
+- Report: docs/LLM_Serving_Report.pdf (5 Dec). D18: keep 2.6B with thinking mode.
