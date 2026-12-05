@@ -57,7 +57,7 @@ kv-events). Scorer contribution not isolated. Multi-turn: see D11 and D12 in DEC
 Long-input and long-output workloads, multi-turn with live answers
 fed back (fixed-text multi-turn done, see D11 and D12),
 pod CPU and memory over time under load, disaggregated serving
-(needs more GPUs). Retry behavior of the router is not established.
+(needs more GPUs). Envoy has no retry policy (live config read, 5 Dec). Backend retry: section 8.
 
 ## 6. Session affinity (D13, D14)
 
@@ -66,4 +66,33 @@ Sequential probe (20 sessions x 3 turns, A B A): control 2.5% and 10% same pod, 
 c50 multi-turn (200 sessions x 3 turns, 600 of 600 ok per leg, A B A): hit rate 79.3% / 78.5% / 78.0%,
 TTFT avg 1009 / 1038 / 1057 ms, tok/s 569 / 579 / 611. No measurable effect, echo inside the control spread.
 Not verified: pinning at c50, cause (hypothesis: prefix scorer already co-locates). 1 run per leg, user text only.
-The UI does not echo the token yet: backend change not done.
+The backend stores and echoes the token per conversation (D15, section 9).
+
+## 7. Two router replicas (D16)
+
+Chart v0.9.0 with replicas=2 adds leader election and keeps the
+Recreate strategy. The standby stayed 1/2 (not Ready) for 15 min.
+Leader pod force-killed at c50 (1500 requests, 1 run): 775 failed
+(51.7%), outage about 3 s (1 s probe, bounds +-1 s). The replacement
+pod took the lease, the standby never did. No gain, rolled back.
+
+## 8. Backend retry (D17)
+
+Retry on connect error and HTTP 503 before the first byte, 2 retries,
+1.5 s pause. Probe inside the backend pod, 4 workers, 90 s, EPP
+container stopped at about +30 s, 1 run per leg:
+- A retries 2: 533 requests, 0 failed.
+- B retries 0: 646 requests, 143 failed (22.1%).
+- C retries 2: 449 requests, 18 failed (4.0%).
+Retry reduces failures, does not remove them. Streams cut after the
+first byte are not retried and not tested.
+
+## 9. UI wiring and latency (D15, D18)
+
+Conversation documents in Atlas hold the session token. Checked in
+the UI: tokens stored, a 3-turn conversation kept its pod token, and
+an old conversation answered in 1 s after the pods were replaced, and its stored token named a live pod.
+Header sent on turn 2 from the UI: not verified, unit tests only.
+Latency: one direct router call (1 run, 1 prompt), 2048 completion
+tokens of which 1807 reasoning, 45.5 s. The model always thinks, so
+open questions wait. Decision D18: keep LFM2.5-2.6B, accept the waits.
