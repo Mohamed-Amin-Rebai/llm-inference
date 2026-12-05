@@ -69,5 +69,12 @@ Each item says verified or not verified.
    Rotate Clerk dev keys before any public use.
 4. Add rate limits and TLS (Gateway or Ingress) before any public
    exposure.
-5. Run the router with 2 replicas (single point of failure, see
-   llm-d.md).
+5. Router with 2 replicas: tested 4 Dec 2026, rolled back, no gain
+   (D16). Single point of failure stays, outage about 3 s. Backend
+   retry added (D17), reduces failures, does not remove them.
+6. securityContext: none at container or pod level on lfm-predictor
+   (kserve-container) and llmd-epp (envoy-proxy, epp), read 5 Dec 2026.
+   Chart llm-d-router-standalone v0.9.0 has a securityContext hook only
+   for the Envoy proxy, none for the epp container. Not changed. Not
+   tested: image users, readOnlyRootFilesystem. The second container in
+   the vLLM pods (2/2, the deploy lists 1) was not inspected.
