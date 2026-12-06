@@ -92,7 +92,7 @@ first byte are not retried and not tested.
 Conversation documents in Atlas hold the session token. Checked in
 the UI: tokens stored, a 3-turn conversation kept its pod token, and
 an old conversation answered in 1 s after the pods were replaced, and its stored token named a live pod.
-Header sent on turn 2 from the UI: not verified, unit tests only.
+Header on turn 2 from the UI (D19, 6 Dec): forced the stored token to each pod in turn, two rounds, the router answered with the forced pod both times. A fake pod name was replaced by a live pod, no error.
 Latency: one direct router call (1 run, 1 prompt), 2048 completion
 tokens of which 1807 reasoning, 45.5 s. The model always thinks, so
 open questions wait. Decision D18: keep LFM2.5-2.6B, accept the waits.
