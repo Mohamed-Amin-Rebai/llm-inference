@@ -108,3 +108,9 @@ Not verified: which scorer causes it. Workload has a long shared prefix per sess
 ## 11. EPP metrics (D21)
 
 Port 9090, auth on. Reading needs the EPP service account to have TokenReview and SubjectAccessReview rights (without: HTTP 500). Tested with a temporary grant, removed after. No per-scorer score metric. Per-pod pick counter exists (scheduler_attempts_total, label pod_name). 1 read. Scorer contribution not measurable with this build.
+
+## 12. Input and output length (D22)
+
+c10, 40 requests per leg, 1 run per leg, random synthetic prompts, ignore_eos, max-model-len 4096.
+ISL/OSL 3500/128: TTFT avg 4069 ms, p99 7498, 89.4 tok/s. 128/3500: TTFT 330 ms, 207 s per request, 168.4 tok/s. 512/128: TTFT 865 ms, 204.1 tok/s.
+Prefix hit 0.0% everywhere. TTFT grows with input length. Not A B A. Thinking mode not exercised.
