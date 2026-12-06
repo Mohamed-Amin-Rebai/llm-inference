@@ -65,7 +65,7 @@ Scorer session-affinity-scorer weight 3 (helm llmd rev 2). Token x-session-token
 Sequential probe (20 sessions x 3 turns, A B A): control 2.5% and 10% same pod, echo 100%. Pods balanced 30/30.
 c50 multi-turn (200 sessions x 3 turns, 600 of 600 ok per leg, A B A): hit rate 79.3% / 78.5% / 78.0%,
 TTFT avg 1009 / 1038 / 1057 ms, tok/s 569 / 579 / 611. No measurable effect, echo inside the control spread.
-Not verified: pinning at c50, cause (hypothesis: prefix scorer already co-locates). 1 run per leg, user text only.
+Pinning at c50 measured later, see section 10 (D20). 1 run per leg, user text only.
 The backend stores and echoes the token per conversation (D15, section 9).
 
 ## 7. Two router replicas (D16)
@@ -96,3 +96,11 @@ Header on turn 2 from the UI (D19, 6 Dec): forced the stored token to each pod i
 Latency: one direct router call (1 run, 1 prompt), 2048 completion
 tokens of which 1807 reasoning, 45.5 s. The model always thinks, so
 open questions wait. Decision D18: keep LFM2.5-2.6B, accept the waits.
+
+## 10. Pinning at c50 (D20)
+
+Pod per turn read from the returned x-session-token. 200 sessions x 3 turns, c50, 600 of 600 ok per leg, order control / echo / control, 1 run per leg.
+Sessions with all 3 turns on one pod: 197 / 200, 200 / 200, 200 / 200. Same-pod pairs 397, 400, 400 of 400.
+Hit rate 78.1 / 78.6 / 78.7 %, TTFT avg 1032 / 1037 / 926 ms, tok/s 581 / 622 / 633.
+Control pins without echo. Echo effect not measurable, inside control spread (tok/s spread 9%).
+Not verified: which scorer causes it. Workload has a long shared prefix per session. 1 run per leg, seeds differ.

@@ -30,6 +30,15 @@ def pct(v, p):
     s = sorted(v)
     return s[min(len(s) - 1, int(p / 100 * len(s)))] if s else None
 
+import base64
+def pod_of(tok):
+    if not tok:
+        return None
+    try:
+        return base64.b64decode(tok).decode().split("/")[-1]
+    except Exception:
+        return None
+
 def session(url, mode, s, res, lock):
     tok = None
     for i, t in enumerate(s["turns"]):
@@ -40,11 +49,11 @@ def session(url, mode, s, res, lock):
             if mode == "echo" and new:
                 tok = new
             with lock:
-                res.append((ttft, n, lat, True))
+                res.append((ttft, n, lat, True, s["session_id"], i, pod_of(new)))
         except Exception as e:
             print("ERR", s["session_id"], i, str(e)[:80], file=sys.stderr)
             with lock:
-                res.append((None, 0, 0, False))
+                res.append((None, 0, 0, False, s["session_id"], i, None))
             return
 
 def main(url, mode, inp, out, conc):
@@ -64,6 +73,18 @@ def main(url, mode, inp, out, conc):
          "request_latency": {"avg": avg(la), "p99": pct(la, 99)},
          "request_error_rate": {"avg": 100 * (total - len(ok)) / total}}
     json.dump(d, open(out + "/profile_export_aiperf.json", "w"))
+    by = {}
+    for r in ok:
+        by.setdefault(r[4], {})[r[5]] = r[6]
+    full = [v for v in by.values() if len(v) == 3 and None not in v.values()]
+    one = sum(1 for v in full if len(set(v.values())) == 1)
+    pairs = [(v[0], v[1], v[2]) for v in full]
+    same = sum((x[0] == x[1]) + (x[1] == x[2]) for x in pairs)
+    pc = {}
+    for r in ok:
+        pc[r[6]] = pc.get(r[6], 0) + 1
+    print("PIN sessions_full", len(full), "all3_same_pod", one,
+          "same_pod_pairs", same, "of", 2 * len(full), "turns_per_pod", pc)
     print(mode, "ok", len(ok), "of", total, "wall %.0fs" % wall, d)
 
 if __name__ == "__main__":

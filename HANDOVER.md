@@ -19,7 +19,7 @@
 - Stop GPU use: kubectl -n llm-kserve scale deploy lfm-predictor --replicas=0. Back: --replicas=2. HPA min and max are 2.
 
 ## Open (not verified or not done)
-- UI header on turn 2 and fake-pod token: verified in 1 conversation (D19). Pinning with many conversations: not verified.
+- UI header on turn 2 and fake-pod token: verified in 1 conversation (D19). Pinning with many conversations in the UI: not verified. At c50 with the driver: D20.
 - ConversationStore token methods vs Atlas: no test.
 - UI latency: hidden reasoning tokens dominate on open questions (1 run, D15). D3 non-thinking checkpoint search still open.
 - Router is a single point of failure (killepp1, killepc1). 2 EPP replicas: tested, no gain, about 3 s outage (D16). Backend retry (0.3, D17): failures 22% to 0 to 4% at an EPP container kill, not removed.
@@ -27,6 +27,6 @@
 - Security leftovers: see docs/security.md and section 9 of the last handoff.
 
 ## Next (planned, not started)
-- Pinning at c50: log the pod per response in affinity_c50.py, one control and one echo leg.
+- Pinning at c50: done (D20). Control already pins 99.3 to 100%, echo no measurable effect.
 - Scorer contribution (EPP metrics on 9090, needs a token). Long-input and long-output workloads.
 - Report: docs/LLM_Serving_Report.pdf (5 Dec). D18: keep 2.6B with thinking mode.
