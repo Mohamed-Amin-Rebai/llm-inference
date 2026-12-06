@@ -104,3 +104,7 @@ Sessions with all 3 turns on one pod: 197 / 200, 200 / 200, 200 / 200. Same-pod 
 Hit rate 78.1 / 78.6 / 78.7 %, TTFT avg 1032 / 1037 / 926 ms, tok/s 581 / 622 / 633.
 Control pins without echo. Echo effect not measurable, inside control spread (tok/s spread 9%).
 Not verified: which scorer causes it. Workload has a long shared prefix per session. 1 run per leg, seeds differ.
+
+## 11. EPP metrics (D21)
+
+Port 9090, auth on. Reading needs the EPP service account to have TokenReview and SubjectAccessReview rights (without: HTTP 500). Tested with a temporary grant, removed after. No per-scorer score metric. Per-pod pick counter exists (scheduler_attempts_total, label pod_name). 1 read. Scorer contribution not measurable with this build.

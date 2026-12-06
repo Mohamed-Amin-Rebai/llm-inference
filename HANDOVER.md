@@ -28,5 +28,5 @@
 
 ## Next (planned, not started)
 - Pinning at c50: done (D20). Control already pins 99.3 to 100%, echo no measurable effect.
-- Scorer contribution (EPP metrics on 9090, needs a token). Long-input and long-output workloads.
+- Scorer contribution: closed (D21), not measurable. Long-input and long-output workloads.
 - Report: docs/LLM_Serving_Report.pdf (5 Dec). D18: keep 2.6B with thinking mode.
