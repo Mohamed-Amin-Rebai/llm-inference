@@ -1,4 +1,4 @@
-apiVersion: v1
+apiVersion: v1 # core Kubernetes API group
 kind: Namespace
 metadata:
-  name: app
+  name: app # creates namespace "app"; backend pods/services/secrets live here

@@ -11,6 +11,16 @@ class FakeStore:
         self.owned = {("u1", "c1")}
         self.saved = []
         self.tokens = {}
+        self.ensured = []
+
+    def ensure_user(self, user_id):
+        self.ensured.append(user_id)
+
+    def list(self, user_id):
+        return []
+
+    def create(self, user_id, title):
+        return {"id": "c2", "title": title}
 
     def _owned(self, user_id, cid):
         if (user_id, cid) not in self.owned:
@@ -121,3 +131,18 @@ def test_no_token_for_other_user(monkeypatch):
     c, s = make(monkeypatch, a, user="u2")
     assert c.post("/api/chat", json=BODY).status_code == 404
     assert a.seen == [] and s.tokens == {}
+
+
+def test_conversations_require_token(monkeypatch):
+    c, _ = make(monkeypatch, FakeAdapter(), user=None)
+    assert c.get("/api/conversations").status_code == 401
+    assert c.post("/api/conversations", json={"title": "Test"}).status_code == 401
+    assert c.patch("/api/conversations/c1", json={"title": "Renamed"}).status_code == 401
+    assert c.delete("/api/conversations/c1").status_code == 401
+    assert c.get("/api/conversations/c1/messages").status_code == 401
+
+
+def test_conversations_ensure_user(monkeypatch):
+    c, s = make(monkeypatch, FakeAdapter(), user="u1")
+    assert c.get("/api/conversations").status_code == 200
+    assert s.ensured == ["u1"]

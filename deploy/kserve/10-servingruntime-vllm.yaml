@@ -1,24 +1,24 @@
-apiVersion: serving.kserve.io/v1alpha1
+apiVersion: serving.kserve.io/v1alpha1 # ServingRuntime lives in the v1alpha1 API
 kind: ServingRuntime
 metadata:
-  name: vllm-lfm
+  name: vllm-lfm # runtime name, referenced by the InferenceService's `runtime: vllm-lfm`
   namespace: llm-kserve
 spec:
-  supportedModelFormats:
-  - name: vLLM
+  supportedModelFormats: # which model formats this runtime can serve
+  - name: vLLM # named "vLLM"; the InferenceService's modelFormat.name must match
     version: "1"
-    autoSelect: false
+    autoSelect: false # don't auto-pick this runtime; InferenceService names it explicitly
   annotations:
-    prometheus.kserve.io/path: /metrics
-    prometheus.kserve.io/port: "8080"
+    prometheus.kserve.io/path: /metrics # where KServe should scrape Prometheus metrics
+    prometheus.kserve.io/port: "8080" # the port to scrape (vLLM's metrics endpoint)
   containers:
-  - name: kserve-container
+  - name: kserve-container # KServe requires the predictor container be named exactly this
     image: vllm/vllm-openai:v0.34.0
     imagePullPolicy: IfNotPresent
     command: ["vllm", "serve"]
     args:
     - LiquidAI/LFM2.5-2.6B
-    - --served-model-name=LiquidAI/LFM2.5-2.6B
+    - --served-model-name=LiquidAI/LFM2.5-2.6B # the model name clients see via /v1/models
     - --port=8080
     - --max-model-len=4096
     - --max-num-seqs=32

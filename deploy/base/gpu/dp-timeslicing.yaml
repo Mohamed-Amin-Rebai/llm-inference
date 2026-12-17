@@ -1,15 +1,17 @@
-version: v1
+#This is a config for the NVIDIA device plugin (the component that advertises GPUs to Kubernetes)
+#It tells the plugin to time-slice one physical GPU into 2 logical GPUs.
+version: v1                     # device plugin config API version
 flags:
-  migStrategy: "none"
-  failOnInitError: true
-  nvidiaDriverRoot: "/"
+  migStrategy: "none"           # no MIG partitioning; we use time-slicing instead
+  failOnInitError: true         # if GPU setup fails at startup, fail hard (don't limp along)
+  nvidiaDriverRoot: "/"         # where the NVIDIA driver lives inside the plugin container
   plugin:
-    passDeviceSpecs: false
-    deviceListStrategy: envvar
-    deviceIDStrategy: uuid
+    passDeviceSpecs: false      # don't inject GPU device specs into containers (default off)
+    deviceListStrategy: envvar  # advertise devices via an env var (NVIDIA_VISIBLE_DEVICES)
+    deviceIDStrategy: uuid      # identify GPUs by UUID (stable across reboots/renumbering)
 sharing:
-  timeSlicing:
-    failRequestsGreaterThanOne: true
+  timeSlicing:                  # the key part: share one physical GPU among multiple pods
+    failRequestsGreaterThanOne: true  # reject a pod that asks for >1 GPU (each slice = 1 logical GPU)
     resources:
-    - name: nvidia.com/gpu
-      replicas: 2
+    - name: nvidia.com/gpu      # the Kubernetes resource name pods request
+      replicas: 2               # expose ONE physical GPU as TWO schedulable slices

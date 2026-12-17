@@ -1,11 +1,13 @@
-apiVersion: v1
-kind: ConfigMap
+apiVersion: v1 # core API group
+kind: ConfigMap # non-secret config injected as env vars
 metadata:
-  name: backend-config
-  namespace: app
+  name: backend-config # referenced by the Deployment's envFrom.configMapRef
+  namespace: app # must match the namespace where the Deployment lives
 data:
   LLM_PROVIDER: "openai"
   OPENAI_BASE_URL: "http://llmd-epp.llm-kserve.svc.cluster.local:8081"
+  #OPENAI_BASE_URL points at the llm-d EPP (End Point Picker) service, not vLLM directly. This is the crucial wiring: the backend talks only to the router (Envoy + EPP) then picks a vLLM replica.
+  #<service>.<namespace>.svc.cluster.local
   OPENAI_MODEL: "LiquidAI/LFM2.5-2.6B"
   OPENAI_MAX_TOKENS: "2048"
   OPENAI_TIMEOUT: "120"

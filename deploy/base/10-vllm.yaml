@@ -5,10 +5,10 @@ metadata:
   namespace: llm
   labels: {app: vllm}
 spec:
-  replicas: 1
+  replicas: 1 # one standalone vLLM replica (the baseline leg)
   strategy:
     type: RollingUpdate
-    rollingUpdate: {maxSurge: 0, maxUnavailable: 1}
+    rollingUpdate: {maxSurge: 0, maxUnavailable: 1} # never run two pods at once: maxSurge 0 means old pod is terminated before the new one starts
   selector:
     matchLabels: {app: vllm}
   template:
@@ -19,25 +19,25 @@ spec:
       enableServiceLinks: false
       containers:
       - name: vllm
-        image: vllm/vllm-openai:v0.34.0
+        image: vllm/vllm-openai:v0.34.0 # official vLLM OpenAI-compatible server image; tag = report version
         imagePullPolicy: IfNotPresent
-        args:
+        args: # vLLM CLI args (the image entrypoint is `vllm serve`)
         - LiquidAI/LFM2.5-2.6B
         - --max-model-len=4096
         - --max-num-seqs=32
         - --kv-cache-memory=1073741824
-        - --enable-prefix-caching
-        - --enable-prompt-tokens-details
+        - --enable-prefix-caching # prefix reuse (needed for llm-d router to show benefit)
+        - --enable-prompt-tokens-details # token-level accounting for benchmarking
         - --enforce-eager
         - --reasoning-parser=qwen3
         - --port=8000
         envFrom:
-        - configMapRef: {name: vllm-config}
+        - configMapRef: {name: vllm-config} # HF_HOME, HF_HUB_OFFLINE, VLLM_LOGGING_LEVEL
         ports:
         - {name: http, containerPort: 8000}
         resources:
           requests: {cpu: "2", memory: 4Gi}
-          limits: {cpu: "4", memory: 8Gi, nvidia.com/gpu: 1}
+          limits: {cpu: "4", memory: 8Gi, nvidia.com/gpu: 1} # asks for one GPU slice
         volumeMounts:
         - {name: hf-cache, mountPath: /models/hf}
         - {name: shm, mountPath: /dev/shm}

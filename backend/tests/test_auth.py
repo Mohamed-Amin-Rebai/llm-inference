@@ -47,3 +47,29 @@ def test_no_subject(monkeypatch):
     with pytest.raises(HTTPException) as e:
         auth.current_user_id("Bearer abc")
     assert e.value.status_code == 401
+
+
+def test_empty_bearer():
+    with pytest.raises(HTTPException) as e:
+        auth.current_user_id("Bearer   ")
+    assert e.value.status_code == 401
+
+
+def test_issuer_normalized_and_audience_passed(monkeypatch):
+    seen = {}
+
+    class DummySettings:
+        clerk_issuer = "https://clerk.example.com/"
+        clerk_audience = "smartchat-api"
+
+    def fake_decode(token, key, algorithms, issuer=None, audience=None, options=None):
+        seen.update({"issuer": issuer, "audience": audience, "options": options})
+        return {"sub": "u1"}
+
+    monkeypatch.setattr(auth, "get_settings", lambda: DummySettings())
+    monkeypatch.setattr(auth, "_jwks_client", lambda: Client())
+    monkeypatch.setattr(auth.jwt, "decode", fake_decode)
+    assert auth.current_user_id("Bearer abc") == "u1"
+    assert seen["issuer"] == "https://clerk.example.com"
+    assert seen["audience"] == "smartchat-api"
+    assert seen["options"] == {"verify_aud": True}

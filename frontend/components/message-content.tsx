@@ -1,21 +1,13 @@
 "use client";
 
-import { Fragment, ReactNode } from "react";
+import { ReactNode } from "react";
+import ReactMarkdown from "react-markdown";
+import remarkGfm from "remark-gfm";
 import { toast } from "sonner";
 
 type MessageContentProps = {
   content: string;
 };
-
-function renderInline(text: string): ReactNode[] {
-  return text.split(/(`[^`]+`)/g).map((part, index) =>
-    part.startsWith("`") && part.endsWith("`") ? (
-      <code className="inline-code" key={index}>{part.slice(1, -1)}</code>
-    ) : (
-      <Fragment key={index}>{part}</Fragment>
-    ),
-  );
-}
 
 function CodeBlock({ language, code }: { language: string; code: string }) {
   async function copyCode() {
@@ -35,38 +27,63 @@ function CodeBlock({ language, code }: { language: string; code: string }) {
           <span aria-hidden="true">▣</span> Copy
         </button>
       </div>
-      <pre><code>{code}</code></pre>
+      <pre>
+        <code>{code}</code>
+      </pre>
     </div>
   );
 }
 
 export function MessageContent({ content }: MessageContentProps) {
-  const sections = content.split(/```([\w+-]*)\n?([\s\S]*?)```/g);
-  const rendered: ReactNode[] = [];
-
-  for (let index = 0; index < sections.length; index += 3) {
-    const text = sections[index];
-    if (text) {
-      rendered.push(
-        <span className="message-text" key={`text-${index}`}>
-          {text.split(/\n{2,}/).map((paragraph, paragraphIndex) => (
-            <span className="message-paragraph" key={paragraphIndex}>
-              {renderInline(paragraph)}
-            </span>
-          ))}
-        </span>,
-      );
-    }
-    if (sections[index + 2] !== undefined) {
-      rendered.push(
-        <CodeBlock
-          key={`code-${index}`}
-          language={sections[index + 1]}
-          code={sections[index + 2].replace(/\n$/, "")}
-        />,
-      );
-    }
-  }
-
-  return <div className="message-content">{rendered}</div>;
+  return (
+    <div className="message-content">
+      <ReactMarkdown
+        remarkPlugins={[remarkGfm]}
+        components={{
+          pre({ children }) {
+            return <>{children}</>;
+          },
+          code({ className, children, ...props }) {
+            const match = /language-([\w+-]+)/.exec(className || "");
+            const raw = String(children ?? "");
+            const isBlock = Boolean(match) || raw.includes("\n");
+            if (isBlock) {
+              return (
+                <CodeBlock
+                  language={match?.[1] ?? ""}
+                  code={raw.replace(/\n$/, "")}
+                />
+              );
+            }
+            return (
+              <code className="inline-code" {...props}>
+                {children}
+              </code>
+            );
+          },
+          a({ href, children, ...props }) {
+            return (
+              <a
+                href={href}
+                target="_blank"
+                rel="noopener noreferrer"
+                {...props}
+              >
+                {children}
+              </a>
+            );
+          },
+          table({ children }: { children?: ReactNode }) {
+            return (
+              <div className="md-table-wrap">
+                <table>{children}</table>
+              </div>
+            );
+          },
+        }}
+      >
+        {content}
+      </ReactMarkdown>
+    </div>
+  );
 }

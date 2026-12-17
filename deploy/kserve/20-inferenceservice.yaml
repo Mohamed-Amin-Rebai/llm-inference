@@ -1,4 +1,4 @@
-apiVersion: serving.kserve.io/v1beta1
+apiVersion: serving.kserve.io/v1beta1 # InferenceService is v1beta1
 kind: InferenceService
 metadata:
   name: lfm
@@ -13,12 +13,12 @@ spec:
       rollingUpdate:
         maxSurge: 0
         maxUnavailable: 1
-    terminationGracePeriodSeconds: 120
-    runtimeClassName: nvidia
+    terminationGracePeriodSeconds: 120 # up to 120s to drain when a replica is replaced
+    runtimeClassName: nvidia # GPU runtime class, so the pod actually gets the GPU
     model:
       modelFormat:
-        name: vLLM
-      runtime: vllm-lfm
+        name: vLLM # matches the ServingRuntime's supportedModelFormats name
+      runtime: vllm-lfm # names the ServingRuntime to use
       resources:
         requests: {cpu: "2", memory: 4Gi}
         limits: {cpu: "4", memory: 8Gi, nvidia.com/gpu: "1"}

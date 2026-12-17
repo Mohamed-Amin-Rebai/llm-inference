@@ -1,242 +1,190 @@
-# LLM Inference Projects
+# SmartChat — Local & Kubernetes-Native LLM Inference Platform
 
-This repository contains two related projects built around
-`LiquidAI/LFM2.5-2.6B`:
-
-1. **Local chatbot**: Next.js, FastAPI, and `langchain-ollama`, using the
-   locally downloaded Ollama GGUF model.
-2. **Kubernetes-native chatbot**: the same chat experience backed by the
-   original Hugging Face safetensors model served by vLLM, KServe, and
-   optionally llm-d.
-
-The frontend is intentionally shared between both projects. Only the backend
-adapter changes:
+A full-stack LLM chat and serving platform built around `LiquidAI/LFM2.5-2.6B`, supporting both **local development** (Ollama + `langchain-ollama`) and **Kubernetes-native distributed serving** (vLLM, KServe, and llm-d KV-cache-aware routing) behind a single, shared Next.js + FastAPI application.
 
 ```text
-Next.js Chat UI
-        |
-        v
-FastAPI chat backend
-        |
-        +--> Ollama + langchain-ollama                 (Project 1)
-        |
-        +--> KServe -> llm-d -> vLLM replicas           (Project 2)
+Next.js Chat UI (smart-chat)
+        │  Clerk Auth + Bearer JWT
+        ▼
+FastAPI Backend (/api/chat, /api/conversations, /api/webhooks/clerk)
+        │
+        ├──▶ Ollama + langchain-ollama                 (Local Development)
+        │
+        └──▶ KServe InferenceService ─▶ llm-d ─▶ vLLM  (Kubernetes Serving)
 ```
 
-## Repository structure
+---
+
+## Key Features
+
+- **Shared Next.js 14 Chat UI (`smart-chat`)**: Responsive workspace with conversation history sidebar (create, switch, rename, delete), streaming responses, and toast notifications.
+- **Authentication & User Lifecycle**:
+  - **Clerk** authentication on the frontend (`/`, `/sign-in`, `/sign-up`, `/home`, `/profile`).
+  - **Stateless RS256 JWT Verification** on the FastAPI backend via Clerk JWKS (`CLERK_JWKS_URL`, `CLERK_ISSUER`, optional `CLERK_AUDIENCE`) protecting `/api/chat` and all `/api/conversations` routes.
+  - **Svix Webhook Sync** (`POST /api/webhooks/clerk`) verifying `svix-id`, `svix-timestamp`, and `svix-signature` headers to handle `user.created`, `user.updated`, and `user.deleted` (with cascading cleanup of user conversations and messages).
+- **MongoDB Persistence**: Stores `User`, `Conversation`, and `ChatMessage` documents with per-user ownership checks and automatic index creation.
+- **Pluggable Inference Adapters**: Switch between local `ollama` and OpenAI-compatible `openai` (vLLM / KServe / llm-d) purely through environment configuration (`LLM_PROVIDER`).
+- **Kubernetes-Native Serving & Benchmarking**: Manifests for standalone vLLM, KServe `InferenceService`, and `llm-d` Endpoint Picker (EPP) routing, plus automated `aiperf` benchmarking scripts and reports.
+
+---
+
+## Repository Structure
 
 ```text
 .
-├── frontend/                 # Shared Next.js chat UI
-│   ├── app/                  # App Router pages and global styles
-│   ├── components/           # Chat UI components
-│   └── public/               # Static assets
+├── frontend/                 # Shared Next.js 14 App Router UI (package: smart-chat)
+│   ├── app/                  # Public landing, auth pages, protected /home & /profile
+│   ├── components/           # Chat message and layout components
+│   └── middleware.ts         # Clerk route protection
 ├── backend/                  # FastAPI service
 │   ├── app/
-│   │   ├── api/              # HTTP routes
-│   │   ├── core/             # Settings and shared infrastructure
+│   │   ├── api/              # Chat, conversation CRUD, health, and Clerk webhook routes
+│   │   ├── core/             # Pydantic settings & Clerk RS256 JWT verification
 │   │   ├── models/           # Request/response schemas
-│   │   └── services/         # Ollama and OpenAI-compatible adapters
-│   └── tests/
-├── deploy/                   # Kubernetes, KServe, and llm-d manifests
-│   ├── base/
-│   ├── kserve/
-│   └── llm-d/
-├── benchmark/                # Scripts, raw artifacts (git-ignored), results
-├── docs/                     # Architecture and experiment notes
-└── todo.txt                  # Original project notes
+│   │   └── services/         # MongoDB store, Ollama & OpenAI-compatible adapters
+│   └── tests/                # Pytest unit and route tests
+├── deploy/                   # Kubernetes, KServe, llm-d, and backend manifests
+│   ├── backend/              # App namespace, ConfigMap, Secret helper, Deployment
+│   ├── base/                 # Standalone vLLM deployment and GPU time-slicing config
+│   ├── kserve/               # KServe ServingRuntime, InferenceService, NetworkPolicies
+│   └── llm-d/                # llm-d EPP routing Helm values
+├── benchmark/                # aiperf runners, GPU probes, and benchmark results
+└── docs/                     # Architecture notes, serving guides, and benchmark reports
 ```
 
-## Frontend
+---
 
-The frontend uses Clerk for authentication and MongoDB-backed conversations.
-The public `/` route is a welcome page; authenticated users use `/home` for
-chat and `/profile` for the Clerk profile component. It includes:
+## Quick Start (Local Development)
 
-- Responsive chat interface
-- Conversation history sidebar with create, switch, rename, and delete
-- Clerk sign-in, sign-up, profile, and JWT session handling
-- Streaming responses from the FastAPI service
-- Model/runtime status panel
-- Inference metrics panel
-- Backend connection status
-- Keyboard-friendly message composer
+### Prerequisites
 
-Run it:
+- **Node.js** 20+ and `npm`
+- **Python** 3.12+
+- **MongoDB** (local instance or MongoDB Atlas)
+- **Ollama** with `LiquidAI/lfm2.5-2.6b:latest` pulled
+- **Clerk** account (publishable/secret keys, JWKS URL, issuer, and webhook signing secret)
 
-```powershell
+### 1. Backend Setup
+
+```bash
+cd backend
+python -m venv .venv
+# Windows (PowerShell): .\.venv\Scripts\Activate.ps1
+# Linux/macOS:          source .venv/bin/activate
+pip install -r requirements.txt
+cp .env.example .env
+```
+
+Configure `backend/.env`:
+
+```env
+CLERK_JWKS_URL=https://<your-clerk-domain>/.well-known/jwks.json
+CLERK_ISSUER=https://<your-clerk-domain>
+CLERK_WEBHOOK_SECRET=whsec_...
+
+DATABASE_URL=mongodb+srv://<user>:<password>@<cluster>/smartchat
+
+LLM_PROVIDER=ollama
+OLLAMA_BASE_URL=http://localhost:11434
+OLLAMA_MODEL=LiquidAI/lfm2.5-2.6b:latest
+CORS_ORIGINS=["http://localhost:3000"]
+```
+
+Start the API server:
+
+```bash
+uvicorn app.main:app --reload
+```
+
+See [backend/README.md](backend/README.md) for full endpoint and configuration details.
+
+### 2. Frontend Setup
+
+```bash
 cd frontend
 npm install
+cp .env.example .env.local
+```
+
+Configure `frontend/.env.local`:
+
+```env
+NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY=pk_test_...
+CLERK_SECRET_KEY=sk_test_...
+NEXT_PUBLIC_API_URL=http://localhost:8000
+NEXT_PUBLIC_BACKEND_URL=http://localhost:8000
+```
+
+Start the development server:
+
+```bash
 npm run dev
 ```
 
 Open <http://localhost:3000>.
 
-Copy `frontend/.env.example` to `.env.local` and set the Clerk publishable and
-secret keys plus `NEXT_PUBLIC_BACKEND_URL`.
+### 3. Clerk Webhook Setup
 
-The FastAPI service validates the Clerk JWT and owns `Conversation` and
-`ChatMessage` collections in the `smartchat` MongoDB database. Set
-`DATABASE_URL`, `CLERK_JWKS_URL`, and `CLERK_ISSUER` in `backend/.env`.
+In your Clerk Dashboard, create a webhook endpoint pointing to `https://<your-backend-host>/api/webhooks/clerk` (use a tunnel such as `ngrok` or `cloudflared` for local testing) and subscribe to:
 
-## Project 1: local development
+- `user.created`
+- `user.updated`
+- `user.deleted`
 
-### Target flow
+Copy the signing secret (`whsec_...`) into `CLERK_WEBHOOK_SECRET` in `backend/.env`.
 
-```text
-Next.js -> FastAPI -> langchain-ollama -> Ollama -> LFM2.5-2.6B GGUF
-```
+---
 
-### Project 1 remaining work
+## Kubernetes-Native Serving (vLLM + KServe + llm-d)
 
-- Add production rate limiting, request size limits, and structured API logs.
-- Add automated frontend/backend tests for auth, conversation ownership, CRUD,
-  streaming errors, and reconnect behavior.
-- Add pagination and indexes for conversations/messages before large-scale use.
-- Replace browser prompt/confirm controls with accessible application dialogs.
-- Add deployment secrets, HTTPS, Clerk production configuration, and a managed
-  MongoDB connection policy.
-
-The first implementation should validate the chat contract, streaming UX,
-prompt formatting, and baseline latency on one machine. Keep this deployment
-simple; Kubernetes is not needed for Project 1.
-
-## Project 2: Kubernetes-native serving
-
-### Target flow
-
-```text
-Next.js -> FastAPI -> KServe InferenceService -> llm-d
-                                             -> vLLM replica 1
-                                             -> vLLM replica 2
-```
-
-Implement and validate it in stages:
-
-1. Run the Hugging Face safetensors model directly with vLLM.
-2. Verify the OpenAI-compatible chat and streaming APIs.
-3. Package the single vLLM deployment for Kubernetes.
-4. Add a KServe `InferenceService`, health checks, resources, and scaling.
-5. Add a second vLLM replica and measure ordinary load balancing.
-6. Add llm-d and compare routing behavior, including KV-cache-aware routing.
-
-Do not assume that Ollama GGUF support guarantees vLLM support for the
-original safetensors model. Verify the exact model architecture and chat
-template with the selected vLLM version before adding KServe or llm-d.
-
-### Backend in cluster
-
-Run from repo root. Needs docker, sudo, and backend/.env.
+To run the backend against an in-cluster `llm-d` / KServe / vLLM deployment, build the backend image, create the Kubernetes secret from `backend/.env`, and apply the manifests:
 
 ```bash
-docker build -t smartchat-backend:0.1 backend/
-docker save smartchat-backend:0.1 | sudo k3s ctr images import -
+docker build -t smartchat-backend:0.3 backend/
 kubectl apply -f deploy/backend/00-namespace.yaml
-deploy/backend/create-secret.sh
+./deploy/backend/create-secret.sh
 kubectl apply -f deploy/backend/
 kubectl -n app port-forward svc/backend 8000:8000
 ```
 
-Stop WSL uvicorn first (same port). Fallback: start uvicorn in WSL.
-Frontend stays in WSL and talks to localhost:8000.
+See [deploy/README.md](deploy/README.md) and [docs/architecture.md](docs/architecture.md) for cluster setup, KServe `InferenceService` configuration, and `llm-d` KV-cache-aware routing details.
 
-## Benchmark plan
+---
 
-Use the same model revision, prompt corpus, generation limits, sampling
-parameters, warm-up procedure, and hardware for each comparison:
+## Testing & Validation
 
-- Standalone vLLM
-- vLLM behind Kubernetes networking
-- KServe with one replica
-- KServe with multiple replicas
-- KServe and llm-d with multiple replicas
-
-Run at least 10 and 50 concurrent requests, and include short and long
-input/output workloads. Record:
-
-- Time to first token (TTFT)
-- Inter-token latency and tokens per second
-- End-to-end latency
-- Request throughput and error rate
-- GPU utilization and memory
-- CPU and memory usage
-- Replica count and queueing behavior
-
-`nvidia aiperf` is the planned benchmark tool. Store raw results and the
-environment metadata under `benchmark/results/` when benchmarking begins.
-
-### Measuring Project 1 performance
-
-Yes, benchmark Project 1 before optimizing it. First define a fixed prompt
-set (short, medium, and long inputs), fixed output limits and temperature, then
-warm Ollama up before recording results. Run the same prompts through the
-frontend/backend path and record at least 20 requests per workload.
-
-For streaming chat, measure:
-
-- **TTFT (time to first token):** request start until the first streamed chunk.
-- **ITL (inter-token latency):** time between successive streamed chunks/tokens.
-- **Generation throughput:** generated tokens divided by generation time.
-- **End-to-end latency:** request start until the final chunk.
-- **Error rate and concurrency:** failed requests and behavior at 1, 10, and
-  50 concurrent users.
-
-Use backend timestamps around the Ollama stream for reliable TTFT/ITL, and
-include network/request overhead separately. `curl` or a small Python async
-client can capture timestamps; `nvidia aiperf` is more appropriate once the
-OpenAI-compatible Project 2 endpoint exists. Report median and p95/p99 rather
-than only averages, together with model revision, hardware, context length,
-output limit, concurrency, and warm-up details.
-
-## Collaboration and machine requirements
-
-Project 1 can be developed and run locally on the application machine.
-Project 2 should be reproducible on the GPU machine using pinned image,
-model, CUDA, driver, Kubernetes, KServe, and vLLM versions. Machine-specific
-values belong in environment files or deployment overlays, not in source code.
-
-The initial Kubernetes target is one GPU and one vLLM replica. Add replicas,
-tensor parallelism, or disaggregated serving only after the single-replica
-baseline is working and measured.
-
-## Validation commands
-
-Backend tests (no network, no Atlas):
+Run the backend test suite (no external network or MongoDB required):
 
 ```bash
-cd backend && .venv/bin/python -m pytest -q
+cd backend
+pip install -r requirements-dev.txt
+pytest -v
 ```
 
-Cluster state after a restart:
+Run frontend linting and production build checks:
 
 ```bash
-kubectl get node -o jsonpath='{.items[0].status.allocatable.nvidia\.com/gpu}{"\n"}'
-kubectl -n llm-kserve get pods
-kubectl -n llm-kserve wait --for=condition=Ready pod -l app=isvc.lfm-predictor --timeout=300s
+cd frontend
+npm run lint
+npm run build
 ```
 
-Endpoints (node IP and ClusterIP can change, check them first):
+For inference benchmarking with `nvidia aiperf`, see [benchmark/README.md](benchmark/README.md) and [docs/report.md](docs/report.md).
 
-```bash
-# NodePort deleted by default. To test: kubectl apply -f deploy/kserve/30-nodeport.yaml
-# curl -s -o /dev/null -w "%{http_code}\n" http://172.31.169.191:30081/health
-curl -s -o /dev/null -w "%{http_code}\n" http://10.43.88.38:8081/v1/models
-curl -s -o /dev/null -w "%{http_code}\n" http://localhost:8000/ready
-```
+---
 
-Each active curl should print 200 (router and backend; NodePort is commented out).
+## Documentation
 
-Benchmark (needs the aiperf venv, one leg takes about 2 to 5 min):
+- [Architecture Overview](docs/architecture.md)
+- [Ollama Local Baseline](docs/ollama-baseline.md)
+- [Backend Guide](backend/README.md)
+- [Deployment Manifests](deploy/README.md)
+- [Benchmarking Guide](benchmark/README.md)
+- [Serving & Infrastructure Notes](docs/report-findings.md)
 
-```bash
-source ~/projects/aiperf_venv/bin/activate
-# needs NodePort: kubectl apply -f deploy/kserve/30-nodeport.yaml first
-TAG=my-run STACK=kserve URL=172.31.169.191:30081 benchmark/scripts/bench.sh
-# STACK: standalone-venv | standalone-docker | k3s-pod | kserve | kserve-llmd
-# optional: ISL OSL COUNT REPS (defaults 512 128 200 3), runs c10 then c50
-python3 benchmark/scripts/summarize.py
-python3 benchmark/scripts/mkreport.py > docs/report.md
-```
+---
 
-More: docs/ (vllm, kserve, llm-d, kubernetes, security, architecture,
-report, report-findings) and DECISIONS.md.
+## Authors
+
+- **Mohamed Amin Rebai**
+- **Youssef Rekik**

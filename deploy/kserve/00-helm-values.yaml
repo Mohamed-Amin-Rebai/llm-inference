@@ -1,6 +1,6 @@
 kserve:
   controller:
-    deploymentMode: Standard
+    deploymentMode: Standard # KServe "Standard" mode: raw K8s (Deployment/Service), no Knative/Istio
     gateway:
-      disableIngressCreation: true
-      disableIstioVirtualHost: true
+      disableIngressCreation: true # don't let KServe create its own Ingress resources
+      disableIstioVirtualHost: true # don't create Istio VirtualServices (no Istio here)

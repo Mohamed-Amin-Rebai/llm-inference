@@ -14,6 +14,11 @@ from app.services.errors import LLMUnavailableError as OllamaUnavailableError  #
 class OllamaAdapter:
     def __init__(self, settings: Settings) -> None:
         self._settings = settings
+        # TWO clients on purpose, talking to the same Ollama server:
+        # 1) the low-level `ollama` AsyncClient — used for management calls
+        #    (list models, readiness). No LangChain in the way.
+        # 2) the LangChain ChatOllama client — used for actual chat streaming,
+        #    giving us uniform chunk objects across adapters.
         self._ollama_client = AsyncClient(host=settings.ollama_base_url)
         self._client = ChatOllama(
             base_url=settings.ollama_base_url,

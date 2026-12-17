@@ -1,6 +1,6 @@
 "use client";
 
-import { FormEvent, useEffect, useState } from "react";
+import { FormEvent, useEffect, useRef, useState } from "react";
 import { useAuth, UserButton } from "@clerk/nextjs";
 import { toast } from "sonner";
 import { ChatMessage } from "../../../components/chat-message";
@@ -12,8 +12,15 @@ type Message = {
   created_at: string;
 };
 type Conversation = { id: string; title: string; updated_at: string };
+
 const backendUrl =
   process.env.NEXT_PUBLIC_BACKEND_URL ?? "http://localhost:8000";
+
+const starterPrompts = [
+  "Compare Ollama and vLLM in a concise table",
+  "Explain how PagedAttention reduces KV-cache fragmentation",
+  "Write a minimal FastAPI streaming endpoint example",
+];
 
 export default function HomePage() {
   const { getToken } = useAuth();
@@ -23,6 +30,10 @@ export default function HomePage() {
   const [draft, setDraft] = useState("");
   const [isGenerating, setIsGenerating] = useState(false);
   const [error, setError] = useState("");
+  const [backendOnline, setBackendOnline] = useState<boolean | null>(null);
+  const [sidebarOpen, setSidebarOpen] = useState(false);
+  const messagesEndRef = useRef<HTMLDivElement>(null);
+  const textareaRef = useRef<HTMLTextAreaElement>(null);
 
   async function request(path: string, init?: RequestInit) {
     const token = await getToken();
@@ -40,15 +51,26 @@ export default function HomePage() {
       );
     return response;
   }
+
   async function selectConversation(id: string) {
     setSelectedId(id);
-    setMessages(
-      (await (
-        await request(`/api/conversations/${id}/messages`)
-      ).json()) as Message[],
-    );
+    setSidebarOpen(false);
+    setError("");
+    try {
+      const response = await request(`/api/conversations/${id}/messages`);
+      setMessages((await response.json()) as Message[]);
+    } catch (reason) {
+      setError(
+        reason instanceof Error ? reason.message : "Unable to load messages",
+      );
+    }
   }
+
   useEffect(() => {
+    fetch(`${backendUrl}/health`)
+      .then((res) => setBackendOnline(res.ok))
+      .catch(() => setBackendOnline(false));
+
     request("/api/conversations")
       .then(async (response) => {
         const data = (await response.json()) as Conversation[];
@@ -63,6 +85,18 @@ export default function HomePage() {
         ),
       );
   }, []);
+
+  useEffect(() => {
+    messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
+  }, [messages, isGenerating]);
+
+  useEffect(() => {
+    const el = textareaRef.current;
+    if (!el) return;
+    el.style.height = "auto";
+    el.style.height = `${Math.min(el.scrollHeight, 180)}px`;
+  }, [draft]);
+
   async function startNewChat() {
     try {
       const conversation = (await (
@@ -74,6 +108,7 @@ export default function HomePage() {
       setConversations((current) => [conversation, ...current]);
       setSelectedId(conversation.id);
       setMessages([]);
+      setSidebarOpen(false);
     } catch (reason) {
       setError(
         reason instanceof Error
@@ -82,6 +117,7 @@ export default function HomePage() {
       );
     }
   }
+
   async function renameConversation(conversation: Conversation) {
     const title = window
       .prompt("Conversation name", conversation.title)
@@ -103,7 +139,11 @@ export default function HomePage() {
         ),
       );
     } catch (reason) {
-      toast.error(reason instanceof Error ? reason.message : "Unable to rename conversation");
+      toast.error(
+        reason instanceof Error
+          ? reason.message
+          : "Unable to rename conversation",
+      );
       setError(
         reason instanceof Error
           ? reason.message
@@ -111,10 +151,13 @@ export default function HomePage() {
       );
     }
   }
+
   async function deleteConversation(id: string) {
     if (!window.confirm("Delete this conversation?")) return;
     try {
-      const deleteRequest = request(`/api/conversations/${id}`, { method: "DELETE" });
+      const deleteRequest = request(`/api/conversations/${id}`, {
+        method: "DELETE",
+      });
       await toast.promise(deleteRequest, {
         loading: "Deleting conversation...",
         success: "Conversation deleted",
@@ -128,7 +171,11 @@ export default function HomePage() {
         if (remaining[0]) selectConversation(remaining[0].id);
       }
     } catch (reason) {
-      toast.error(reason instanceof Error ? reason.message : "Unable to delete conversation");
+      toast.error(
+        reason instanceof Error
+          ? reason.message
+          : "Unable to delete conversation",
+      );
       setError(
         reason instanceof Error
           ? reason.message
@@ -136,9 +183,9 @@ export default function HomePage() {
       );
     }
   }
-  async function submitMessage(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    const content = draft.trim();
+
+  async function sendPrompt(rawContent: string) {
+    const content = rawContent.trim();
     if (!content || isGenerating) return;
     let conversationId = selectedId;
     try {
@@ -178,8 +225,10 @@ export default function HomePage() {
           messages: currentMessages,
         }),
       });
-      if (!response.ok || !response.body)
-        throw new Error("Chat request failed");
+      if (!response.ok || !response.body) {
+        const detail = (await response.json().catch(() => null))?.detail;
+        throw new Error(detail ?? "Chat request failed");
+      }
       const reader = response.body.getReader();
       const decoder = new TextDecoder();
       let assistant = "";
@@ -213,9 +262,22 @@ export default function HomePage() {
       setIsGenerating(false);
     }
   }
+
+  async function submitMessage(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    await sendPrompt(draft);
+  }
+
   return (
     <main className="app-shell">
-      <aside className="sidebar">
+      {sidebarOpen && (
+        <div
+          className="sidebar-backdrop"
+          onClick={() => setSidebarOpen(false)}
+          aria-hidden="true"
+        />
+      )}
+      <aside className={`sidebar ${sidebarOpen ? "open" : ""}`}>
         <div className="brand">
           <div className="brand-mark">S</div>
           <div>
@@ -228,52 +290,73 @@ export default function HomePage() {
         </button>
         <div className="conversation-list">
           <p className="section-label">Conversations</p>
-          {conversations.map((conversation) => (
-            <div
-              className={`conversation ${selectedId === conversation.id ? "active" : ""}`}
-              key={conversation.id}
-            >
-              <button onClick={() => selectConversation(conversation.id)}>
-                <span className="conversation-icon">◌</span>
-                <span className="conversation-copy">
-                  <strong>{conversation.title}</strong>
-                  <small>
-                    {new Date(conversation.updated_at).toLocaleDateString()}
-                  </small>
-                </span>
-              </button>
-              <button
-                className="conversation-more"
-                aria-label={`Rename ${conversation.title}`}
-                onClick={() => renameConversation(conversation)}
+          {conversations.length === 0 ? (
+            <p className="conversation-empty">No conversations yet</p>
+          ) : (
+            conversations.map((conversation) => (
+              <div
+                className={`conversation ${selectedId === conversation.id ? "active" : ""}`}
+                key={conversation.id}
               >
-                •••
-              </button>
-              <button
-                className="conversation-delete"
-                aria-label={`Delete ${conversation.title}`}
-                onClick={() => deleteConversation(conversation.id)}
-              >
-                ×
-              </button>
-            </div>
-          ))}
+                <button onClick={() => selectConversation(conversation.id)}>
+                  <span className="conversation-icon">◌</span>
+                  <span className="conversation-copy">
+                    <strong>{conversation.title}</strong>
+                    <small>
+                      {new Date(conversation.updated_at).toLocaleDateString()}
+                    </small>
+                  </span>
+                </button>
+                <button
+                  className="conversation-more"
+                  aria-label={`Rename ${conversation.title}`}
+                  onClick={() => renameConversation(conversation)}
+                >
+                  •••
+                </button>
+                <button
+                  className="conversation-delete"
+                  aria-label={`Delete ${conversation.title}`}
+                  onClick={() => deleteConversation(conversation.id)}
+                >
+                  ×
+                </button>
+              </div>
+            ))
+          )}
         </div>
         <div className="sidebar-footer">
-          <UserButton afterSignOutUrl="/" />
+          <UserButton afterSignOutUrl="/" showName />
         </div>
       </aside>
       <section className="workspace">
         <header className="topbar">
-          <div>
-            <p className="eyebrow">Workspace / Chat</p>
-            <h2>
-              {conversations.find((item) => item.id === selectedId)?.title ??
-                "New conversation"}
-            </h2>
+          <div className="topbar-left">
+            <button
+              type="button"
+              className="menu-toggle"
+              aria-label="Toggle conversations"
+              onClick={() => setSidebarOpen((open) => !open)}
+            >
+              ☰
+            </button>
+            <div>
+              <p className="eyebrow">Workspace / Chat</p>
+              <h2>
+                {conversations.find((item) => item.id === selectedId)?.title ??
+                  "New conversation"}
+              </h2>
+            </div>
           </div>
-          <span className="demo-badge">
-            <i /> FastAPI + Ollama
+          <span
+            className={`demo-badge ${backendOnline === true ? "online" : backendOnline === false ? "offline" : ""}`}
+          >
+            <i />
+            {backendOnline === true
+              ? "FastAPI · Connected"
+              : backendOnline === false
+                ? "FastAPI · Offline"
+                : "FastAPI · Checking"}
           </span>
         </header>
         <div className="chat-column">
@@ -284,9 +367,22 @@ export default function HomePage() {
                 <div className="empty-icon">✦</div>
                 <h3>Start a new conversation</h3>
                 <p>
-                  Explore the model, test prompts, and observe inference
-                  behavior.
+                  Explore the model, test prompts, and inspect formatted
+                  responses.
                 </p>
+                <div className="starter-grid">
+                  {starterPrompts.map((prompt) => (
+                    <button
+                      type="button"
+                      className="starter-chip"
+                      key={prompt}
+                      onClick={() => sendPrompt(prompt)}
+                      disabled={isGenerating}
+                    >
+                      {prompt}
+                    </button>
+                  ))}
+                </div>
               </div>
             )}
             {messages.map((message) => (
@@ -298,16 +394,18 @@ export default function HomePage() {
               />
             ))}
             {isGenerating && (
-              <div className="typing">
+              <div className="typing" aria-label="Model is generating">
                 <i />
                 <i />
                 <i />
               </div>
             )}
+            <div ref={messagesEndRef} />
           </div>
           <form className="composer-wrap" onSubmit={submitMessage}>
             <div className="composer">
               <textarea
+                ref={textareaRef}
                 aria-label="Message"
                 placeholder="Message the model..."
                 value={draft}

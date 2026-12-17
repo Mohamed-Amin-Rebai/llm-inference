@@ -3,10 +3,10 @@ kind: NetworkPolicy
 metadata: {name: epp-ingress, namespace: llm-kserve}
 spec:
   podSelector:
-    matchLabels: {llm-d-router-gateway: llmd-epp}
-  policyTypes: [Ingress]
+    matchLabels: {llm-d-router-gateway: llmd-epp} # applies to the llm-d EPP/Envoy pods
+  policyTypes: [Ingress] # only controls inbound traffic
   ingress:
   - from:
     - namespaceSelector:
-        matchLabels: {kubernetes.io/metadata.name: app}
+        matchLabels: {kubernetes.io/metadata.name: app} # only pods in the "app" namespace
     ports: [{port: 8081, protocol: TCP}]

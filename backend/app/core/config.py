@@ -19,6 +19,8 @@ class Settings(BaseSettings):
     database_url: str = ""
     clerk_jwks_url: str = ""
     clerk_issuer: str = ""
+    clerk_audience: str = ""
+    clerk_webhook_secret: str = ""
 
     model_config = SettingsConfigDict(env_file=".env", env_file_encoding="utf-8", extra="ignore")
 

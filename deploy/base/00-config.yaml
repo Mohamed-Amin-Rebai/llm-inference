@@ -1,14 +1,14 @@
 apiVersion: v1
 kind: Namespace
 metadata:
-  name: llm
+  name: llm # namespace for the standalone vLLM deployment (separate from "app" and "llm-kserve")
 ---
 apiVersion: v1
 kind: ConfigMap
 metadata:
-  name: vllm-config
+  name: vllm-config # referenced by the Deployment's envFrom
   namespace: llm
 data:
-  HF_HOME: /models/hf
-  HF_HUB_OFFLINE: "1"
-  VLLM_LOGGING_LEVEL: INFO
+  HF_HOME: /models/hf           # HuggingFace cache directory inside the container
+  HF_HUB_OFFLINE: "1"           # never try to download from HF; use only what's already cached
+  VLLM_LOGGING_LEVEL: INFO      # vLLM log verbosity

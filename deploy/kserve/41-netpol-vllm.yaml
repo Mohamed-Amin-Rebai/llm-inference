@@ -3,10 +3,10 @@ kind: NetworkPolicy
 metadata: {name: vllm-ingress, namespace: llm-kserve}
 spec:
   podSelector:
-    matchLabels: {app: isvc.lfm-predictor}
+    matchLabels: {app: isvc.lfm-predictor} # applies to the KServe predictor pods
   policyTypes: [Ingress]
   ingress:
   - from:
     - podSelector:
-        matchLabels: {llm-d-router-gateway: llmd-epp}
+        matchLabels: {llm-d-router-gateway: llmd-epp} # only the EPP pods, same namespace
     ports: [{port: 8080, protocol: TCP}]

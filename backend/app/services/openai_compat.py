@@ -76,6 +76,10 @@ class OpenAICompatAdapter:
             "messages": [{"role": m.role, "content": m.content} for m in request.messages],
         }
         url = self._base + "/v1/chat/completions"
+        # Session-token round trip (llm-d session affinity):
+        # We SEND the stored token so the router can pin this request to the same pod.
+        # The router may RETURN a new/updated token in the response header,
+        # which we hand back via on_token() to be stored for the next turn.
         headers = {"x-session-token": session_token} if session_token else {}
         try:
             async with httpx.AsyncClient(timeout=self._timeout()) as client:

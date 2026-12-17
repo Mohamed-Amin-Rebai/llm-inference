@@ -1,29 +1,29 @@
-router:
-  epp:
-    pluginsConfigFile: affinity-plugins.yaml
+router:                          # top-level chart key for the router component
+  epp:                           # End Point Picker config (the routing decision component)
+    pluginsConfigFile: affinity-plugins.yaml   # tells EPP which config file to load plugins from
     pluginsCustomConfig:
-      affinity-plugins.yaml: |
-        apiVersion: llm-d.ai/v1alpha1
-        kind: EndpointPickerConfig
-        plugins:
-        - type: queue-scorer
-        - type: kv-cache-utilization-scorer
-        - type: prefix-cache-scorer
-        - type: session-affinity-scorer
-        - type: metrics-data-source
+      affinity-plugins.yaml: |   # inline file content; the "|" is YAML block scalar (literal string)
+        apiVersion: llm-d.ai/v1alpha1   # EPP config API version
+        kind: EndpointPickerConfig      # the config object type EPP parses
+        plugins:                 # list of plugins EPP will instantiate
+        - type: queue-scorer     # scores pods by how full their request queue is
+        - type: kv-cache-utilization-scorer  # scores pods by how much KV cache is used
+        - type: prefix-cache-scorer          # scores pods by whether they already hold this prompt's prefix
+        - type: session-affinity-scorer      # scores pods by whether this session is already pinned there
+        - type: metrics-data-source          # provides a Prometheus data source for the metrics plugins
           parameters:
-            scheme: "http"
-            path: "/metrics"
-            insecureSkipVerify: true
-        - type: core-metrics-extractor
-        schedulingProfiles:
+            scheme: "http"       # scrape over plain HTTP (in-cluster, no TLS)
+            path: "/metrics"     # vLLM's Prometheus metrics endpoint
+            insecureSkipVerify: true  # skip TLS verification (moot for http, but required by the schema)
+        - type: core-metrics-extractor       # extracts the metrics the scorers consume
+        schedulingProfiles:      # a profile = which scorers are active + their weights
         - name: default
           plugins:
           - pluginRef: queue-scorer
-            weight: 2
+            weight: 2            # lower weight than prefix/session (2 vs 3)
           - pluginRef: kv-cache-utilization-scorer
             weight: 2
           - pluginRef: prefix-cache-scorer
-            weight: 3
+            weight: 3            # prefix reuse is the main signal
           - pluginRef: session-affinity-scorer
-            weight: 3
+            weight: 3            # same weight as prefix; pins a session when client echoes the header

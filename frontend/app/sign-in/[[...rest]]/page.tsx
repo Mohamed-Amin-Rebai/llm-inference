@@ -5,24 +5,21 @@ export default function SignInPage() {
   return (
     <div className="auth-page">
       <SiteHeader />
-      <div aria-hidden className="auth-glow">
-        <div />
-      </div>
-      <div className="auth-grid" aria-hidden="true" />
       <div className="auth-content auth-content-centered">
         <SignIn
           routing="path"
           path="/sign-in"
           appearance={{
             variables: {
-              colorPrimary: "#6366f1",
-              colorBackground: "#202438",
-              colorInputBackground: "#2b3045",
-              colorInputText: "#f1f3fa",
-              colorText: "#f1f3fa",
-              colorTextSecondary: "#aeb5c9",
-              colorDanger: "#f87171",
-              borderRadius: "0.75rem",
+              colorPrimary: "#2a9d72",
+              colorBackground: "#ffffff",
+              colorInputBackground: "#f7f8f5",
+              colorInputText: "#17211f",
+              colorText: "#17211f",
+              colorTextSecondary: "#5c6863",
+              colorNeutral: "#17211f",
+              colorDanger: "#dc2626",
+              borderRadius: "0.65rem",
               fontFamily: "inherit",
             },
             elements: {

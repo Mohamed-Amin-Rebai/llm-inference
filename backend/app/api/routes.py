@@ -1,23 +1,29 @@
 from collections.abc import AsyncIterator
+from functools import lru_cache
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.responses import StreamingResponse
+from svix.webhooks import Webhook, WebhookVerificationError
 
 from app.core.config import get_settings
 from app.core.auth import current_user_id
 from app.models.chat import ChatRequest
-from functools import lru_cache
-
 from app.services.conversations import ConversationStore
+from app.services.errors import LLMUnavailableError
+
+router = APIRouter()
+_settings = get_settings()
 
 
 @lru_cache
 def get_store() -> ConversationStore:
     return ConversationStore()
-from app.services.errors import LLMUnavailableError
 
-router = APIRouter()
-_settings = get_settings()
+
+# The adapter is chosen at import time based on config:
+# - "openai" provider => OpenAI-compatible adapter (this is what vLLM/KServe speaks)
+# - otherwise => Ollama adapter (local Ollama setup)
+# This is why switching from Ollama to vLLM requires only changing config, not code.
 if _settings.llm_provider == "openai":
     from app.services.openai_compat import OpenAICompatAdapter
 
@@ -56,6 +62,8 @@ async def chat(request: ChatRequest, user_id: str = Depends(current_user_id)) ->
     except LLMUnavailableError as error:
         raise HTTPException(status_code=503, detail=str(error)) from error
 
+    # Session-token wiring is OPTIONAL and adapter-dependent.
+    # Only adapters that declare supports_session_token=True get these kwargs
     kwargs: dict = {}
     if getattr(adapter, "supports_session_token", False):
         kwargs["session_token"] = get_store().get_session_token(user_id, request.conversation_id)
@@ -80,12 +88,18 @@ async def chat(request: ChatRequest, user_id: str = Depends(current_user_id)) ->
 
 @router.get("/api/conversations")
 async def conversations(user_id: str = Depends(current_user_id)) -> list[dict]:
-    return get_store().list(user_id)
+    store = get_store()
+    if hasattr(store, "ensure_user"):
+        store.ensure_user(user_id)
+    return store.list(user_id)
 
 
 @router.post("/api/conversations")
 async def create_conversation(payload: dict[str, str], user_id: str = Depends(current_user_id)) -> dict:
-    return get_store().create(user_id, payload.get("title", "New conversation"))
+    store = get_store()
+    if hasattr(store, "ensure_user"):
+        store.ensure_user(user_id)
+    return store.create(user_id, payload.get("title", "New conversation"))
 
 
 @router.patch("/api/conversations/{conversation_id}")
@@ -109,3 +123,42 @@ async def conversation_messages(conversation_id: str, user_id: str = Depends(cur
         return get_store().messages_for(user_id, conversation_id)
     except KeyError as error:
         raise HTTPException(status_code=404, detail="Conversation not found") from error
+
+
+@router.post("/api/webhooks/clerk")
+async def clerk_webhook(request: Request) -> dict[str, str | bool]:
+    secret = get_settings().clerk_webhook_secret.strip()
+    if not secret:
+        raise HTTPException(status_code=503, detail="CLERK_WEBHOOK_SECRET is not configured")
+
+    svix_id = request.headers.get("svix-id")
+    svix_timestamp = request.headers.get("svix-timestamp")
+    svix_signature = request.headers.get("svix-signature")
+    if not svix_id or not svix_timestamp or not svix_signature:
+        raise HTTPException(status_code=400, detail="Missing Svix webhook headers")
+
+    payload = await request.body()
+    headers = {
+        "svix-id": svix_id,
+        "svix-timestamp": svix_timestamp,
+        "svix-signature": svix_signature,
+    }
+    try:
+        event = Webhook(secret).verify(payload, headers)
+    except WebhookVerificationError as error:
+        raise HTTPException(status_code=400, detail="Invalid Clerk webhook signature") from error
+
+    event_type = event.get("type")
+    data = event.get("data") or {}
+    if event_type in ("user.created", "user.updated"):
+        try:
+            get_store().upsert_user(data)
+        except ValueError as error:
+            raise HTTPException(status_code=400, detail=str(error)) from error
+    elif event_type == "user.deleted":
+        user_id = data.get("id")
+        if not isinstance(user_id, str) or not user_id:
+            raise HTTPException(status_code=400, detail="Clerk user.deleted payload missing id")
+        get_store().delete_user(user_id)
+
+    return {"received": True, "type": str(event_type or "")}

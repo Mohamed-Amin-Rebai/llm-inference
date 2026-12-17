@@ -1,14 +1,14 @@
-router:
-  modelServers:
+router:                          # top-level chart key
+  modelServers:                  # how the router discovers the backend pods (KServe predictors)
     matchLabels:
-      app: isvc.lfm-predictor
+      app: isvc.lfm-predictor    # matches the KServe predictor pods (same label as NodePort selector)
     targetPorts:
-    - number: 8080
-  epp:
+    - number: 8080               # vLLM's port; EPP/Envoy forward to this port on the pods
+  epp:                           # EPP container resources
     resources:
-      requests: {cpu: 500m, memory: 512Mi}
-      limits: {memory: 2Gi}
-  proxy:
+      requests: {cpu: 500m, memory: 512Mi}   # EPP is lightweight; 0.5 CPU, 512Mi
+      limits: {memory: 2Gi}                   # no CPU limit → can burst during routing bursts
+  proxy:                         # Envoy proxy container resources (the data plane)
     resources:
       requests: {cpu: 500m, memory: 512Mi}
       limits: {memory: 2Gi}

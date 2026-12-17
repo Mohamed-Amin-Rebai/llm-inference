@@ -18,15 +18,20 @@ def current_user_id(authorization: str | None = Header(default=None)) -> str:
     if not authorization or not authorization.startswith("Bearer "):
         raise HTTPException(status_code=401, detail="A Clerk bearer token is required")
     token = authorization.removeprefix("Bearer ").strip()
+    if not token:
+        raise HTTPException(status_code=401, detail="A Clerk bearer token is required")
     settings = get_settings()
+    issuer = settings.clerk_issuer.rstrip("/") or None
+    audience = settings.clerk_audience.strip() or None
     try:
         signing_key = _jwks_client().get_signing_key_from_jwt(token)
         claims = jwt.decode(
             token,
             signing_key.key,
             algorithms=["RS256"],
-            issuer=settings.clerk_issuer or None,
-            options={"verify_aud": False},
+            issuer=issuer,
+            audience=audience,
+            options={"verify_aud": bool(audience)},
         )
     except (jwt.PyJWTError, RuntimeError) as error:
         raise HTTPException(status_code=401, detail="Invalid or expired Clerk token") from error
